@@ -9,3 +9,4 @@ coverage/
 
 # PWA dev output
 dev-dist/
+.vercel

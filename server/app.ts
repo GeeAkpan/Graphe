@@ -4,8 +4,7 @@ import path from 'node:path';
 import { GoogleGenAI } from '@google/genai';
 import dotenv from 'dotenv';
 import express from 'express';
-import { getApp, getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
 import {
   BIBLE_VERSIONS,
   getBibleBundleForVersion,
@@ -57,11 +56,12 @@ function loadFirebaseProjectId(): string | null {
 }
 
 const firebaseProjectId = loadFirebaseProjectId();
-const adminApp = firebaseProjectId
-  ? getApps().length
-    ? getApp()
-    : initializeApp({ projectId: firebaseProjectId })
-  : null;
+
+// Firebase ID tokens are RS256 JWTs signed with Google's rotating public keys.
+// Verifying them with jose avoids firebase-admin, which cannot load on Vercel's runtime.
+const firebaseJwks = createRemoteJWKSet(
+  new URL('https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com'),
+);
 
 // In-memory claim cache to reinforce anti-duplicate protection within server lifecycle
 const sessionClaims = new Set<string>();
@@ -79,10 +79,18 @@ async function verifyOptionalBearer(req: express.Request): Promise<{ uid: string
     return null;
   }
   const token = authHeader.slice('Bearer '.length).trim();
-  if (!token || !adminApp) return null;
+  if (!token || !firebaseProjectId) return null;
   try {
-    const decoded = await getAuth(adminApp).verifyIdToken(token);
-    return { uid: decoded.uid, email: decoded.email };
+    const { payload } = await jwtVerify(token, firebaseJwks, {
+      issuer: `https://securetoken.google.com/${firebaseProjectId}`,
+      audience: firebaseProjectId,
+      algorithms: ['RS256'],
+    });
+    if (!payload.sub) return null;
+    return {
+      uid: payload.sub,
+      email: typeof payload.email === 'string' ? payload.email : undefined,
+    };
   } catch {
     return null;
   }

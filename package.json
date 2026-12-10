@@ -28,6 +28,7 @@
     "firebase": "^13.5.0",
     "firebase-admin": "^14.6.0",
     "framer-motion": "^15.0.2",
+    "jose": "^6.3.1",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
     "react": "^19.0.1",
@@ -46,5 +47,8 @@
     "tsx": "^4.21.0",
     "typescript": "^7.0.2",
     "vite-plugin-pwa": "^2.0.0"
+  },
+  "engines": {
+    "node": "22.x"
   }
 }
