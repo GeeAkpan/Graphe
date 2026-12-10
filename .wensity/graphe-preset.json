@@ -1,0 +1,9 @@
+{
+  "baseColor": "linen",
+  "themeColor": "emerald",
+  "chartPalette": "warm",
+  "headingFont": "fraunces",
+  "bodyFont": "manrope",
+  "iconLibrary": "lucide",
+  "radius": "large"
+}

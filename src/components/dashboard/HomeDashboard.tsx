@@ -2,9 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   CheckCircle2,
+  Compass,
   Pause,
   Play,
   RotateCcw,
+  Share2,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
 import type { UserProgress } from '../../services/progressService';
@@ -22,10 +24,13 @@ import {
 } from '../../shared/curriculum';
 import { playCorrectSound, playIncorrectSound, playTapSound } from '../../utils/sound';
 import { AnimatedNumber } from '../common/AnimatedNumber';
+import { Badge } from '@/components/wensity/badge';
+import { Button } from '@/components/wensity/button';
+import { Card } from '@/components/wensity/card';
+import { CircularProgress, Progress } from '@/components/wensity/progress';
 import {
   ModernAlarmIcon,
   ModernAudioIcon,
-  ModernCompassIcon,
   ModernScrollIcon,
   ModernShareIcon,
   ModernSparklesIcon,
@@ -276,481 +281,458 @@ export function HomeDashboard({
     setAudioStatus('playing');
   };
 
+  const plan =
+    (progress.bibleGoals?.length ?? 0) === 0 && (progress.booksRead?.length ?? 0) === 0
+      ? null
+      : structureStudyGoals(
+          progress.bibleGoals ?? [],
+          progress.booksRead ?? [],
+          progress.dailyGoalXp,
+        );
+
+  const alarm = progress.studyAlarm ?? DEFAULT_STUDY_ALARM;
+  const alarmPlan = CONSISTENCY_PLANS.find((p) => p.id === alarm.planId) ?? CONSISTENCY_PLANS[0];
+
+  const folioMessage =
+    (progress.bibleGoals?.length ?? 0) === 0
+      ? 'What are your Bible goals? Share what you hope to learn so I can guide your journey.'
+      : progress.completedLessonIds.length === 0
+        ? 'Welcome! Tap Start learning to open your first interactive lesson.'
+        : FOLIO_MESSAGES[folioTipIndex];
+
+  const narrationLabel =
+    audioStatus === 'loading'
+      ? 'Preparing narration…'
+      : audioStatus === 'playing'
+        ? 'Pause'
+        : audioStatus === 'paused'
+          ? 'Resume'
+          : 'Listen aloud';
+
   return (
-    <div className="space-y-5 sm:space-y-6 pb-8">
-      {/* Mobile Quick Stats Bar (visible < 640px since top bar keeps header minimal) */}
+    <div className="space-y-6 sm:space-y-8 pb-10">
+      {/* Mobile quick stats (the top bar keeps its header minimal below 640px) */}
       <div className="sm:hidden grid grid-cols-3 gap-2">
-        <div className="rounded-2xl bg-[#FCF9F2] border border-[#173D2D]/12 px-3 py-2.5 flex items-center gap-2">
-          <ModernStreakIcon size={20} />
-          <div className="min-w-0">
-            <div className="font-display text-sm font-extrabold text-[#173D2D] tabular-nums leading-tight">
-              <AnimatedNumber value={progress.currentStreak} />d
+        {[
+          { icon: <ModernStreakIcon size={20} />, value: <><AnimatedNumber value={progress.currentStreak} />d</>, label: 'Streak' },
+          { icon: <ModernXpIcon size={20} />, value: <AnimatedNumber value={progress.totalXp} />, label: 'Total XP' },
+          { icon: <ModernTargetIcon size={20} />, value: <>{progress.todayXp}/{progress.dailyGoalXp}</>, label: 'Today' },
+        ].map((item) => (
+          <Card key={item.label} className="px-3 py-2.5 flex items-center gap-2">
+            {item.icon}
+            <div className="min-w-0">
+              <div className="font-display text-base font-semibold tabular-nums leading-tight">{item.value}</div>
+              <div className="text-[10px] font-medium text-muted-foreground truncate">{item.label}</div>
             </div>
-            <div className="text-[10px] font-semibold text-[#252A26]/65 truncate">Streak</div>
-          </div>
-        </div>
-        <div className="rounded-2xl bg-[#FCF9F2] border border-[#173D2D]/12 px-3 py-2.5 flex items-center gap-2">
-          <ModernXpIcon size={20} />
-          <div className="min-w-0">
-            <div className="font-display text-sm font-extrabold text-[#173D2D] tabular-nums leading-tight">
-              <AnimatedNumber value={progress.totalXp} />
-            </div>
-            <div className="text-[10px] font-semibold text-[#252A26]/65 truncate">Total XP</div>
-          </div>
-        </div>
-        <div className="rounded-2xl bg-[#FCF9F2] border border-[#173D2D]/12 px-3 py-2.5 flex items-center gap-2">
-          <ModernTargetIcon size={20} />
-          <div className="min-w-0">
-            <div className="font-display text-sm font-extrabold text-[#1E7F4F] tabular-nums leading-tight">
-              {progress.todayXp}/{progress.dailyGoalXp}
-            </div>
-            <div className="text-[10px] font-semibold text-[#252A26]/65 truncate">Today XP</div>
-          </div>
-        </div>
+          </Card>
+        ))}
       </div>
 
-      {/* Hero Row: Greeting + Active Journey + Start Learning */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-stretch">
-        {/* Main Action Card */}
-        <motion.section
-          initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.25 }}
-          className="lg:col-span-8 rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/12 shadow-sm overflow-hidden flex flex-col justify-between"
-        >
-          <div className="p-4 sm:p-8 space-y-5 sm:space-y-6">
-            {/* Greeting + Interactive Mascot */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2 text-xs font-semibold text-[#173D2D]/70">
-                  <span>Level {levelInfo.level} · {levelInfo.title}</span>
-                  <span aria-hidden="true">·</span>
-                  <span className="tabular-nums">{progress.totalXp.toLocaleString()} Total XP</span>
-                </div>
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#173D2D] tracking-tight text-balance">
-                  {timeGreeting}, {firstName}
-                </h1>
+      {/* Greeting */}
+      <motion.header
+        initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.3 }}
+        className="flex flex-col sm:flex-row sm:items-end justify-between gap-4"
+      >
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="brand" size="md" radius="pill">
+              Level {levelInfo.level} · {levelInfo.title}
+            </Badge>
+            <span className="text-xs font-medium text-muted-foreground tabular-nums">
+              {progress.totalXp.toLocaleString()} XP total
+            </span>
+          </div>
+          <h1 className="font-display text-3xl sm:text-5xl font-medium tracking-tight text-balance leading-[1.05]">
+            {timeGreeting}, {firstName}
+          </h1>
+          <p className="text-sm sm:text-base text-muted-foreground max-w-xl">
+            {dailyGoalMet
+              ? 'Today’s goal is complete. Keep reading as long as you like.'
+              : 'A little Scripture each day goes a long way. Pick up where you left off.'}
+          </p>
+        </div>
+        <FolioMascot
+          mood={folioMood}
+          size="sm"
+          message={folioMessage}
+          onClick={() => {
+            playTapSound();
+            setFolioTipIndex((prev) => (prev + 1) % FOLIO_MESSAGES.length);
+          }}
+        />
+      </motion.header>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
+        {/* Main column */}
+        <div className="lg:col-span-8 space-y-5 sm:space-y-6">
+          {/* Active journey hero */}
+          <motion.section
+            initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.32, delay: 0.04 }}
+            className="relative overflow-hidden rounded-[2rem] min-h-[380px] sm:min-h-[440px] flex items-end text-white bg-[#0F2B1F] shadow-[0_24px_60px_-30px_rgba(15,43,31,0.6)]"
+          >
+            <img
+              src={activeJourney.coverImage}
+              alt=""
+              referrerPolicy="no-referrer"
+              className="absolute inset-0 w-full h-full object-cover"
+            />
+            <div className="absolute inset-0 bg-linear-to-t from-[#0b2118] via-[#0b2118]/70 to-[#0b2118]/5" />
+
+            <div className="relative w-full p-5 sm:p-9 space-y-4">
+              <div className="flex items-center justify-between gap-3">
+                <span className="inline-flex items-center rounded-full bg-white/15 backdrop-blur-sm px-3 py-1 text-xs font-medium">
+                  Current journey
+                </span>
+                <span className="text-xs font-medium text-white/80 tabular-nums">
+                  {completedInJourney} of {journeyLessons.length} lessons
+                </span>
               </div>
 
-              <FolioMascot
-                mood={folioMood}
-                size="sm"
-                message={
-                  (progress.bibleGoals?.length ?? 0) === 0
-                    ? 'What are your Bible goals? Share what you hope to learn so I can guide your journey.'
-                    : progress.completedLessonIds.length === 0
-                      ? 'Welcome! Tap Start Learning to open your first interactive lesson.'
-                      : FOLIO_MESSAGES[folioTipIndex]
-                }
-                onClick={() => {
-                  playTapSound();
-                  setFolioTipIndex((prev) => (prev + 1) % FOLIO_MESSAGES.length);
-                }}
-              />
-            </div>
+              <div className="space-y-2">
+                <h2 className="font-display text-3xl sm:text-5xl font-medium tracking-tight leading-[1.05] text-balance">
+                  {activeJourney.title}
+                </h2>
+                <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-xl">
+                  Up next: <span className="font-semibold text-white">{nextLesson.title}</span>
+                  <span className="text-white/70"> — {nextLesson.subtitle}</span>
+                </p>
+              </div>
 
-            {/* Bible Goals & 5-Category Structured Plan */}
-            {(progress.bibleGoals?.length ?? 0) === 0 && (progress.booksRead?.length ?? 0) === 0 ? (
-              <div className="rounded-2xl bg-[#DCE5D9]/65 border border-[#173D2D]/15 px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="space-y-0.5">
-                  <h2 className="font-display text-sm font-extrabold text-[#173D2D]">
-                    What are your Bible goals & books you’ve read?
-                  </h2>
-                  <p className="text-xs text-[#252A26]/75">
-                    Tell us which books you’ve read across 5 Bible categories so GRAPHĒ structures your goals.
-                  </p>
+              <div className="flex items-center gap-3">
+                <div className="flex-1 h-2 rounded-full bg-white/20 overflow-hidden">
+                  <motion.div
+                    className="h-full rounded-full bg-[#E4C98F]"
+                    initial={prefersReducedMotion ? false : { width: 0 }}
+                    animate={{ width: `${Math.max(4, journeyPercent)}%` }}
+                    transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
+                  />
                 </div>
-                <button
-                  type="button"
+                <span className="text-sm font-semibold tabular-nums text-[#E4C98F]">{journeyPercent}%</span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 pt-1">
+                <Button
+                  size="lg"
+                  variant="white"
+                  rightIcon={<ArrowRight />}
+                  rightIconMotion="arrow"
+                  className="w-full sm:w-auto sm:min-w-[200px]"
                   onClick={() => {
                     playTapSound();
-                    onOpenBibleGoals();
+                    onStartLesson(nextLesson.id);
                   }}
-                  className="min-h-[42px] px-4 py-2 rounded-xl bg-[#173D2D] hover:bg-[#235741] text-[#F5F0E5] font-display text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
                 >
-                  Personalize Goals
-                </button>
-              </div>
-            ) : (() => {
-              const plan = structureStudyGoals(
-                progress.bibleGoals ?? [],
-                progress.booksRead ?? [],
-                progress.dailyGoalXp,
-              );
-              return (
-                <div className="rounded-2xl bg-[#F5F0E5] border border-[#173D2D]/12 p-4 sm:p-5 space-y-3.5">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <span className="font-display text-xs font-extrabold text-[#173D2D]">
-                        Your Structured Bible Plan
-                      </span>
-                      <p className="text-xs text-[#252A26]/80 mt-0.5">{plan.focusSummary}</p>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playTapSound();
-                          onOpenShare();
-                        }}
-                        className="text-xs font-bold text-[#173D2D] inline-flex items-center gap-1.5 hover:underline cursor-pointer"
-                      >
-                        <ModernShareIcon size={16} />
-                        <span>Share</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          playTapSound();
-                          onOpenBibleGoals();
-                        }}
-                        className="text-xs font-bold text-[#173D2D] hover:underline cursor-pointer"
-                      >
-                        Edit Goals & Books
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 5 Category Coverage Bars */}
-                  <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                    {plan.categoryCoverage.map((cat, idx) => (
-                      <div
-                        key={cat.categoryId}
-                        className={`rounded-xl bg-[#FCF9F2] border border-[#173D2D]/10 px-2.5 py-2 space-y-1 ${
-                          idx === 4 ? 'col-span-2 sm:col-span-1' : ''
-                        }`}
-                      >
-                        <div className="text-[11px] font-bold text-[#173D2D] truncate">
-                          {cat.title.replace(/^\d+\.\s*/, '')}
-                        </div>
-                        <div className="w-full h-1.5 rounded-full bg-[#DCE5D9] overflow-hidden">
-                          <div
-                            className="h-full rounded-full bg-[#1E7F4F]"
-                            style={{ width: `${Math.max(4, cat.percent)}%` }}
-                          />
-                        </div>
-                        <div className="text-[10px] font-semibold text-[#252A26]/65 tabular-nums">
-                          {cat.readCount}/{cat.totalCount} books
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              );
-            })()}
-
-            {/* Active Journey Spotlight + Primary CTA */}
-            <div className="rounded-2xl bg-[#173D2D] text-[#F5F0E5] p-4 sm:p-6 flex flex-col sm:flex-row gap-4 sm:gap-5 items-stretch">
-              <div className="w-full sm:w-44 h-40 sm:h-auto rounded-xl overflow-hidden bg-[#0F2B1F] shrink-0 relative">
-                <img
-                  src={activeJourney.coverImage}
-                  alt={activeJourney.title}
-                  referrerPolicy="no-referrer"
-                  className="w-full h-full object-cover"
-                />
-              </div>
-
-              <div className="flex-1 flex flex-col justify-between gap-4">
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between gap-2 text-xs text-[#DCE5D9]">
-                    <span>Current Journey · {completedInJourney}/{journeyLessons.length} completed</span>
-                    <span className="font-bold text-[#C5A46D] tabular-nums">{journeyPercent}%</span>
-                  </div>
-                  <h2 className="font-display text-xl sm:text-2xl font-extrabold tracking-tight">
-                    {activeJourney.title}
-                  </h2>
-                  <p className="text-sm text-[#DCE5D9]/90 leading-relaxed">
-                    Up next: <span className="font-semibold text-white">{nextLesson.title}</span> — {nextLesson.subtitle}
-                  </p>
-                  <div className="w-full h-2.5 rounded-full bg-[#0F2B1F] overflow-hidden mt-2">
-                    <motion.div
-                      className="h-full rounded-full bg-[#C5A46D]"
-                      initial={prefersReducedMotion ? false : { width: 0 }}
-                      animate={{ width: `${Math.max(6, journeyPercent)}%` }}
-                      transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }}
-                    />
-                  </div>
-                </div>
-
-                <div className="flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 sm:gap-3 pt-1">
-                  <button
-                    type="button"
+                  {progress.completedLessonIds.includes(nextLesson.id)
+                    ? 'Practice lesson'
+                    : 'Start learning'}
+                </Button>
+                <div className="grid grid-cols-2 sm:flex gap-2.5 sm:gap-3">
+                  <Button
+                    size="lg"
+                    variant="ghost"
+                    className="bg-white/12 text-white hover:bg-white/20 hover:text-white"
+                    leftIcon={<Compass />}
                     onClick={() => {
                       playTapSound();
-                      onStartLesson(nextLesson.id);
+                      onOpenJourneys();
                     }}
-                    className="w-full sm:w-auto min-h-[48px] px-6 py-3 rounded-2xl bg-[#C5A46D] hover:bg-[#D2B37E] active:translate-y-0.5 text-[#173D2D] font-display font-extrabold text-base border-b-4 border-[#97763E] inline-flex items-center justify-center gap-2 transition-all cursor-pointer whitespace-nowrap"
                   >
-                    <span>
-                      {progress.completedLessonIds.includes(nextLesson.id)
-                        ? 'Practice Lesson'
-                        : 'Start Learning'}
-                    </span>
-                    <ArrowRight className="w-5 h-5" />
-                  </button>
-
-                  <div className="grid grid-cols-2 sm:flex items-center gap-2.5 sm:gap-3">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playTapSound();
-                        onOpenJourneys();
-                      }}
-                      className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#235741] hover:bg-[#2B684E] text-[#F5F0E5] font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <ModernCompassIcon size={18} />
-                      <span>View Path</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => {
-                        playTapSound();
-                        onOpenShare();
-                      }}
-                      className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#0F2B1F] hover:bg-[#1E4C38] text-[#F5F0E5] font-semibold text-sm inline-flex items-center justify-center gap-2 transition-colors cursor-pointer whitespace-nowrap"
-                    >
-                      <ModernShareIcon size={18} />
-                      <span>Share</span>
-                    </button>
-                  </div>
+                    View path
+                  </Button>
+                  <Button
+                    size="lg"
+                    variant="ghost"
+                    className="bg-white/12 text-white hover:bg-white/20 hover:text-white"
+                    leftIcon={<Share2 />}
+                    onClick={() => {
+                      playTapSound();
+                      onOpenShare();
+                    }}
+                  >
+                    Share
+                  </Button>
                 </div>
               </div>
             </div>
+          </motion.section>
 
-            {!isSignedIn && (
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-[#DCE5D9]/55 border border-[#173D2D]/12 px-4 py-3">
-                <p className="text-sm text-[#252A26]">
-                  Playing in preview mode. Sign in with Google to save your XP, streaks, and achievements across devices.
+          {/* Goals prompt or structured plan */}
+          {plan === null ? (
+            <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1">
+                <h2 className="font-display text-lg font-medium">What are your Bible goals?</h2>
+                <p className="text-sm text-muted-foreground max-w-lg">
+                  Tell us which books you’ve already read across the five Bible categories, and GRAPHĒ will shape your plan around them.
                 </p>
-                <button
-                  type="button"
-                  onClick={onSignIn}
-                  className="min-h-[40px] px-4 py-2 rounded-xl bg-[#173D2D] hover:bg-[#235741] text-[#F5F0E5] text-xs font-bold whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-                >
-                  Sign in with Google
-                </button>
               </div>
-            )}
-          </div>
-        </motion.section>
+              <Button
+                className="shrink-0"
+                onClick={() => {
+                  playTapSound();
+                  onOpenBibleGoals();
+                }}
+              >
+                Personalize goals
+              </Button>
+            </Card>
+          ) : (
+            <Card className="p-5 sm:p-6 space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="space-y-1">
+                  <h2 className="font-display text-lg font-medium">Your Bible plan</h2>
+                  <p className="text-sm text-muted-foreground max-w-xl">{plan.focusSummary}</p>
+                </div>
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    leftIcon={<ModernShareIcon size={16} />}
+                    onClick={() => {
+                      playTapSound();
+                      onOpenShare();
+                    }}
+                  >
+                    Share
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => {
+                      playTapSound();
+                      onOpenBibleGoals();
+                    }}
+                  >
+                    Edit goals
+                  </Button>
+                </div>
+              </div>
 
-        {/* Right Column: Streak, Daily Goal, Weekly Progress */}
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                {plan.categoryCoverage.map((cat, idx) => (
+                  <div
+                    key={cat.categoryId}
+                    className={`rounded-2xl bg-muted/70 px-3 py-2.5 space-y-2 ${
+                      idx === 4 ? 'col-span-2 sm:col-span-1' : ''
+                    }`}
+                  >
+                    <div className="text-xs font-medium truncate">
+                      {cat.title.replace(/^\d+\.\s*/, '')}
+                    </div>
+                    <Progress
+                      size="sm"
+                      value={Math.max(4, cat.percent)}
+                      label={cat.title.replace(/^\d+\.\s*/, '')}
+                    />
+                    <div className="text-[11px] text-muted-foreground tabular-nums">
+                      {cat.readCount} of {cat.totalCount} books
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
+
+          {!isSignedIn && (
+            <Card className="p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <p className="text-sm text-muted-foreground">
+                You’re in preview mode. Sign in with Google to keep your XP, streaks, and achievements on every device.
+              </p>
+              <Button size="sm" className="shrink-0" onClick={onSignIn}>
+                Sign in with Google
+              </Button>
+            </Card>
+          )}
+        </div>
+
+        {/* Side column */}
         <motion.aside
           initial={prefersReducedMotion ? false : { opacity: 0, y: 10 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.28, delay: 0.05 }}
-          className="lg:col-span-4 flex flex-col gap-4"
+          transition={{ duration: 0.32, delay: 0.1 }}
+          className="lg:col-span-4 space-y-4"
         >
-          {/* Daily Streak + Weekly Rhythm */}
-          <div className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/12 p-5 shadow-sm space-y-4">
+          {/* Streak */}
+          <Card className="p-5 space-y-4">
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3">
-                <div className="w-11 h-11 rounded-2xl bg-[#FCEEE4] flex items-center justify-center shrink-0">
+                <div className="w-11 h-11 rounded-2xl bg-orange-100 flex items-center justify-center shrink-0">
                   <ModernStreakIcon size={26} />
                 </div>
                 <div>
-                  <p className="font-display text-xl font-extrabold text-[#173D2D] tabular-nums">
-                    <AnimatedNumber value={progress.currentStreak} /> Day Streak
+                  <p className="font-display text-2xl font-medium tabular-nums leading-none">
+                    <AnimatedNumber value={progress.currentStreak} />
+                    <span className="text-sm font-sans font-medium text-muted-foreground"> day streak</span>
                   </p>
-                  <p className="text-xs text-[#252A26]/70 tabular-nums">
+                  <p className="text-xs text-muted-foreground tabular-nums mt-1">
                     Best: {progress.longestStreak} {progress.longestStreak === 1 ? 'day' : 'days'}
                   </p>
                 </div>
               </div>
               <div className="text-right">
-                <span className="font-display text-sm font-bold text-[#A68449] tabular-nums">
+                <span className="text-sm font-semibold text-gold-deep tabular-nums">
                   +<AnimatedNumber value={progress.weeklyXp} /> XP
                 </span>
-                <p className="text-[11px] text-[#252A26]/65">This week</p>
+                <p className="text-[11px] text-muted-foreground">This week</p>
               </div>
             </div>
 
-            {/* 7-day Rhythm Strip */}
-            <div className="grid grid-cols-7 gap-1.5 pt-1">
+            <div className="grid grid-cols-7 gap-1.5">
               {weekDays.map((label, idx) => {
                 const isToday = idx === todayMondayIndex;
                 const activeToday = isToday && progress.todayXp > 0;
                 const activePrior =
-                  idx < todayMondayIndex &&
-                  progress.currentStreak > todayMondayIndex - idx;
+                  idx < todayMondayIndex && progress.currentStreak > todayMondayIndex - idx;
                 const lit = activeToday || activePrior;
 
                 return (
                   <div key={`${label}-${idx}`} className="flex flex-col items-center gap-1.5">
                     <div
-                      className={`w-8 h-8 rounded-xl flex items-center justify-center text-xs font-bold transition-colors ${
+                      className={`w-full max-w-9 aspect-square rounded-full flex items-center justify-center text-xs font-semibold transition-colors ${
                         lit
-                          ? 'bg-[#D96B27] text-white shadow-xs'
+                          ? 'bg-orange-500 text-white'
                           : isToday
-                            ? 'bg-[#F5F0E5] border-2 border-dashed border-[#D96B27]/60 text-[#D96B27]'
-                            : 'bg-[#DCE5D9]/50 text-[#252A26]/45'
+                            ? 'border-2 border-dashed border-orange-400 text-orange-600'
+                            : 'bg-muted text-muted-foreground'
                       }`}
                     >
-                      {lit ? <ModernStreakIcon size={18} /> : label}
+                      {lit ? <ModernStreakIcon size={16} /> : null}
                     </div>
-                    <span className={`text-[11px] font-semibold ${isToday ? 'text-[#173D2D]' : 'text-[#252A26]/60'}`}>
+                    <span
+                      className={`text-[11px] font-medium ${isToday ? 'text-foreground' : 'text-muted-foreground'}`}
+                    >
                       {label}
                     </span>
                   </div>
                 );
               })}
             </div>
-          </div>
+          </Card>
 
-          {/* Daily Learning Goal */}
-          <div className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/12 p-5 shadow-sm space-y-3">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5">
-                <div className="w-9 h-9 rounded-xl bg-[#E5F4EC] flex items-center justify-center">
-                  <ModernTargetIcon size={22} />
-                </div>
-                <div>
-                  <h3 className="font-display text-sm font-bold text-[#173D2D]">Daily Goal</h3>
-                  <p className="text-xs text-[#252A26]/70 tabular-nums">
-                    {progress.todayXp} / {progress.dailyGoalXp} XP today
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setEditingGoal((v) => !v)}
-                className="text-xs font-bold text-[#173D2D] hover:underline cursor-pointer px-2 py-1"
-              >
-                {editingGoal ? 'Done' : 'Adjust'}
-              </button>
-            </div>
-
-            <div className="w-full h-3 rounded-full bg-[#DCE5D9] overflow-hidden">
-              <motion.div
-                className={`h-full rounded-full ${dailyGoalMet ? 'bg-[#1E7F4F]' : 'bg-[#173D2D]'}`}
-                initial={prefersReducedMotion ? false : { width: 0 }}
-                animate={{ width: `${dailyGoalProgress}%` }}
-                transition={{ duration: 0.45 }}
+          {/* Daily goal */}
+          <Card className="p-5 space-y-4">
+            <div className="flex items-center gap-4">
+              <CircularProgress
+                value={dailyGoalProgress}
+                size={76}
+                strokeWidth={8}
+                tone={dailyGoalMet ? 'success' : 'brand'}
+                label="Daily goal"
               />
+              <div className="flex-1 min-w-0">
+                <h3 className="font-display text-lg font-medium leading-tight">Daily goal</h3>
+                <p className="text-sm text-muted-foreground tabular-nums">
+                  {progress.todayXp} of {progress.dailyGoalXp} XP
+                </p>
+                {dailyGoalMet ? (
+                  <p className="text-xs font-medium text-emerald-700 flex items-center gap-1 mt-1">
+                    <CheckCircle2 className="w-3.5 h-3.5" /> Complete — well done
+                  </p>
+                ) : (
+                  <p className="text-xs text-muted-foreground tabular-nums mt-1">
+                    {Math.max(0, progress.dailyGoalXp - progress.todayXp)} XP to go
+                  </p>
+                )}
+              </div>
+              <Button size="sm" variant="ghost" onClick={() => setEditingGoal((v) => !v)}>
+                {editingGoal ? 'Done' : 'Adjust'}
+              </Button>
             </div>
-
-            {dailyGoalMet ? (
-              <p className="text-xs font-semibold text-[#1E7F4F] flex items-center gap-1.5">
-                <CheckCircle2 className="w-4 h-4" />
-                Daily goal complete! Wonderful consistency.
-              </p>
-            ) : (
-              <p className="text-xs text-[#252A26]/70 tabular-nums">
-                {Math.max(0, progress.dailyGoalXp - progress.todayXp)} XP left to reach today’s goal.
-              </p>
-            )}
 
             {editingGoal && (
-              <div className="grid grid-cols-3 gap-2 pt-1">
+              <div className="grid grid-cols-3 gap-2">
                 {[30, 50, 80].map((goal) => (
-                  <button
+                  <Button
                     key={goal}
-                    type="button"
+                    size="sm"
+                    variant={progress.dailyGoalXp === goal ? 'default' : 'outline'}
                     onClick={() => {
                       playTapSound();
                       onUpdateGoal(goal);
                       setEditingGoal(false);
                     }}
-                    className={`min-h-[40px] rounded-xl text-xs font-bold border transition-colors cursor-pointer tabular-nums ${
-                      progress.dailyGoalXp === goal
-                        ? 'bg-[#173D2D] text-[#F5F0E5] border-[#173D2D]'
-                        : 'bg-[#F5F0E5] text-[#173D2D] border-[#173D2D]/15 hover:border-[#173D2D]/40'
-                    }`}
                   >
                     {goal} XP
-                  </button>
+                  </Button>
                 ))}
               </div>
             )}
-          </div>
+          </Card>
 
-          {/* Weekly Challenge Quick Card */}
-          <button
-            type="button"
-            onClick={onOpenChallenges}
-            className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/12 hover:border-[#C5A46D] p-5 shadow-sm text-left transition-colors cursor-pointer space-y-2.5"
-          >
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-bold text-[#A68449]">
-                <ModernTrophyIcon size={18} />
-                <span>Weekly Challenge</span>
+          {/* Weekly challenge */}
+          <button type="button" onClick={onOpenChallenges} className="block w-full text-left cursor-pointer">
+            <Card interactive className="p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-gold-deep">
+                  <ModernTrophyIcon size={18} />
+                  <span>Weekly challenge</span>
+                </div>
+                <Badge variant="warning" size="sm" radius="pill">+{weeklyPrimary.xpReward} XP</Badge>
               </div>
-              <span className="text-xs font-bold text-[#173D2D] tabular-nums">+{weeklyPrimary.xpReward} XP</span>
-            </div>
-            <p className="font-display text-sm font-bold text-[#173D2D]">{weeklyPrimary.title}</p>
-            <div className="w-full h-2 rounded-full bg-[#DCE5D9] overflow-hidden">
-              <div
-                className="h-full rounded-full bg-[#C5A46D] transition-all"
-                style={{ width: `${weeklyPercent}%` }}
-              />
-            </div>
-            <p className="text-xs text-[#252A26]/70 tabular-nums">
-              {Math.min(progress.weeklyXp, weeklyPrimary.target)} / {weeklyPrimary.target} XP earned
-            </p>
+              <p className="font-display text-lg font-medium leading-snug">{weeklyPrimary.title}</p>
+              <Progress size="md" value={weeklyPercent} label="Weekly challenge progress" />
+              <p className="text-xs text-muted-foreground tabular-nums">
+                {Math.min(progress.weeklyXp, weeklyPrimary.target)} of {weeklyPrimary.target} XP earned
+              </p>
+            </Card>
           </button>
 
-          {/* Consistency Plan & Study Alarm Card */}
-          {(() => {
-            const alarm = progress.studyAlarm ?? DEFAULT_STUDY_ALARM;
-            const plan = CONSISTENCY_PLANS.find((p) => p.id === alarm.planId) ?? CONSISTENCY_PLANS[0];
-            return (
-              <div className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/12 p-5 shadow-sm space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2.5">
-                    <div className="w-9 h-9 rounded-xl bg-[#FCEEE4] flex items-center justify-center shrink-0">
-                      <ModernAlarmIcon size={22} />
-                    </div>
-                    <div>
-                      <h3 className="font-display text-sm font-bold text-[#173D2D]">
-                        Study Alarm
-                      </h3>
-                      <p className="text-xs text-[#252A26]/70">
-                        {alarm.enabled
-                          ? `${plan.title} · ${formatAlarmTimeDisplay(alarm.time)}`
-                          : 'Choose a consistency plan'}
-                      </p>
-                    </div>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      playTapSound();
-                      onOpenAlarm();
-                    }}
-                    className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#173D2D] hover:bg-[#235741] text-[#F5F0E5] text-xs font-bold whitespace-nowrap cursor-pointer transition-colors"
-                  >
-                    {alarm.enabled ? 'Edit' : 'Set Alarm'}
-                  </button>
+          {/* Study alarm */}
+          <Card className="p-5 space-y-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="w-10 h-10 rounded-xl bg-orange-100 flex items-center justify-center shrink-0">
+                  <ModernAlarmIcon size={22} />
                 </div>
-                <p className="text-xs text-[#252A26]/75 leading-relaxed">
-                  {alarm.enabled
-                    ? `Scheduled on ${alarm.daysOfWeek.length} ${alarm.daysOfWeek.length === 1 ? 'day' : 'days'}/week — rings right on time.`
-                    : 'Set an alarm for your preferred time and stay consistent each week.'}
-                </p>
+                <div className="min-w-0">
+                  <h3 className="font-display text-base font-medium leading-tight">Study alarm</h3>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {alarm.enabled
+                      ? `${alarmPlan.title} · ${formatAlarmTimeDisplay(alarm.time)}`
+                      : 'Choose a consistency plan'}
+                  </p>
+                </div>
               </div>
-            );
-          })()}
+              <Button
+                size="sm"
+                variant={alarm.enabled ? 'outline' : 'default'}
+                className="shrink-0"
+                onClick={() => {
+                  playTapSound();
+                  onOpenAlarm();
+                }}
+              >
+                {alarm.enabled ? 'Edit' : 'Set alarm'}
+              </Button>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {alarm.enabled
+                ? `Rings on ${alarm.daysOfWeek.length} ${alarm.daysOfWeek.length === 1 ? 'day' : 'days'} a week, right on time.`
+                : 'Pick a time that suits you and keep a steady weekly rhythm.'}
+            </p>
+          </Card>
         </motion.aside>
       </div>
 
-      {/* Daily Scripture Reading & Quick Check-In (Calm, distraction-free typography) */}
-      <section className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/12 p-4 sm:p-8 shadow-sm">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 sm:gap-6 items-start">
-          <div className="lg:col-span-7 space-y-4">
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 text-xs font-semibold text-[#173D2D]/70">
+      {/* Daily Scripture */}
+      <Card className="p-5 sm:p-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-10 items-start">
+          <div className="lg:col-span-7 space-y-6">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-muted-foreground">
                 <ModernScrollIcon size={18} />
-                <span>Daily Scripture</span>
-                <span aria-hidden="true">·</span>
-                <span>{dailyScripture.reference}</span>
+                <span className="text-foreground">Daily Scripture</span>
                 <span aria-hidden="true">·</span>
                 <span>{dailyScripture.theme}</span>
               </div>
-
-              <div className="flex items-center gap-3">
-                <button
-                  type="button"
+              <div className="flex items-center gap-1">
+                <Button
+                  size="sm"
+                  variant="ghost"
+                  leftIcon={<ModernShareIcon size={15} />}
                   onClick={() => {
                     playTapSound();
                     onOpenVerseBanner({
@@ -759,74 +741,69 @@ export function HomeDashboard({
                       versionCode: 'WEB',
                     });
                   }}
-                  className="min-h-[36px] text-xs font-bold text-[#173D2D] inline-flex items-center gap-1 hover:underline cursor-pointer"
                 >
-                  <ModernShareIcon size={15} />
-                  <span>Share Verse Banner</span>
-                </button>
-                <button
-                  type="button"
+                  Share verse
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
                   onClick={() => {
                     playTapSound();
                     onOpenBibles();
                   }}
-                  className="min-h-[36px] text-xs font-bold text-[#173D2D] hover:underline cursor-pointer"
                 >
-                  Bible Versions
-                </button>
+                  Versions
+                </Button>
               </div>
             </div>
 
-            <blockquote className="font-display text-xl sm:text-2xl font-bold text-[#173D2D] leading-snug">
-              “{dailyScripture.text}”
-            </blockquote>
+            <figure className="space-y-4">
+              <blockquote className="font-display text-2xl sm:text-4xl font-normal leading-[1.25] tracking-tight text-balance">
+                “{dailyScripture.text}”
+              </blockquote>
+              <figcaption className="text-sm font-semibold text-gold-deep tracking-wide">
+                {dailyScripture.reference}
+              </figcaption>
+            </figure>
 
-            <p className="text-sm sm:text-base text-[#252A26]/85 leading-relaxed max-w-2xl">
+            <p className="text-base text-muted-foreground leading-relaxed max-w-2xl">
               {dailyScripture.reflection}
             </p>
 
-            {/* Audio Narration Bar (Gemini TTS) */}
-            <div className="rounded-2xl bg-[#F5F0E5] border border-[#173D2D]/12 p-3.5 sm:p-4 space-y-3">
+            {/* Audio narration (Gemini TTS) */}
+            <div className="rounded-2xl bg-muted/70 p-3.5 sm:p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2.5 w-full sm:w-auto">
-                  <button
-                    type="button"
+                <div className="flex items-center gap-2.5">
+                  <Button
                     disabled={audioStatus === 'loading'}
+                    loading={audioStatus === 'loading'}
                     onClick={handleToggleNarration}
-                    className="flex-1 sm:flex-initial min-h-[44px] px-4 py-2 rounded-xl bg-[#173D2D] hover:bg-[#235741] disabled:opacity-60 text-[#F5F0E5] font-display text-xs font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                    className="flex-1 sm:flex-initial"
+                    leftIcon={
+                      audioStatus === 'playing' ? (
+                        <Pause />
+                      ) : (
+                        <Play className="fill-current" />
+                      )
+                    }
                   >
-                    {audioStatus === 'playing' ? (
-                      <Pause className="w-4 h-4 text-[#C5A46D]" />
-                    ) : (
-                      <Play className="w-4 h-4 text-[#C5A46D] fill-current" />
-                    )}
-                    <span>
-                      {audioStatus === 'loading'
-                        ? 'Preparing Narration...'
-                        : audioStatus === 'playing'
-                          ? 'Pause Audio'
-                          : audioStatus === 'paused'
-                            ? 'Resume Audio'
-                            : 'Listen Aloud'}
-                    </span>
-                  </button>
-
+                    {narrationLabel}
+                  </Button>
                   {audioRef.current && (
-                    <button
-                      type="button"
-                      onClick={handleRestartNarration}
+                    <Button
+                      size="icon"
+                      variant="outline"
                       aria-label="Restart narration"
                       title="Restart narration"
-                      className="w-11 h-11 rounded-xl bg-[#FCF9F2] border border-[#173D2D]/15 hover:border-[#173D2D]/40 flex items-center justify-center text-[#173D2D] cursor-pointer shrink-0"
+                      onClick={handleRestartNarration}
                     >
-                      <RotateCcw className="w-4 h-4" />
-                    </button>
+                      <RotateCcw />
+                    </Button>
                   )}
                 </div>
 
-                {/* Voice, Scope & Speed Controls */}
-                <div className="flex flex-wrap items-center gap-2 text-xs">
-                  <div className="inline-flex items-center gap-1.5 text-[#173D2D] font-bold">
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="inline-flex items-center gap-1.5 text-foreground">
                     <ModernAudioIcon size={18} />
                     <select
                       aria-label="Narrator voice"
@@ -835,77 +812,62 @@ export function HomeDashboard({
                         setTtsVoice(e.target.value as 'Kore' | 'Zephyr' | 'Charon');
                         resetLoadedAudio();
                       }}
-                      className="min-h-[40px] rounded-lg bg-[#FCF9F2] border border-[#173D2D]/15 px-2.5 text-xs font-bold text-[#173D2D]"
+                      className="h-9 rounded-[var(--primitive-radius-control)] bg-background border border-border-strong/60 px-2.5 text-xs font-medium focus-visible:outline-2 focus-visible:outline-emerald-600"
                     >
                       <option value="Kore">Warm (Kore)</option>
                       <option value="Zephyr">Clear (Zephyr)</option>
                       <option value="Charon">Deep (Charon)</option>
                     </select>
                   </div>
-
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
+                    variant="outline"
                     onClick={() => {
                       playTapSound();
                       setTtsIncludeReflection((v) => !v);
                       resetLoadedAudio();
                     }}
-                    className="min-h-[40px] px-3 rounded-lg bg-[#FCF9F2] border border-[#173D2D]/15 hover:border-[#173D2D]/40 font-bold text-[#173D2D] cursor-pointer"
                   >
-                    {ttsIncludeReflection ? 'Verse + Reflection' : 'Verse Only'}
-                  </button>
-
-                  <button
-                    type="button"
+                    {ttsIncludeReflection ? 'Verse and reflection' : 'Verse only'}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="tabular-nums"
                     onClick={() => {
                       playTapSound();
                       const nextSpeed = ttsSpeed === 1 ? 1.15 : ttsSpeed === 1.15 ? 0.9 : 1;
                       setTtsSpeed(nextSpeed);
                       if (audioRef.current) audioRef.current.playbackRate = nextSpeed;
                     }}
-                    className="min-h-[40px] px-3 rounded-lg bg-[#FCF9F2] border border-[#173D2D]/15 hover:border-[#173D2D]/40 font-bold text-[#173D2D] tabular-nums cursor-pointer"
                   >
                     {ttsSpeed}x
-                  </button>
+                  </Button>
                 </div>
               </div>
 
               {(audioStatus === 'playing' || audioStatus === 'paused' || ttsProgress > 0) && (
-                <div className="w-full h-1.5 rounded-full bg-[#DCE5D9] overflow-hidden">
-                  <div
-                    className="h-full rounded-full bg-[#1E7F4F] transition-all duration-150"
-                    style={{ width: `${ttsProgress}%` }}
-                  />
-                </div>
+                <Progress size="sm" value={ttsProgress} label="Narration progress" />
               )}
-
-              {ttsError && (
-                <p className="text-xs font-semibold text-[#C63D3D]">{ttsError}</p>
-              )}
+              {ttsError && <p className="text-xs font-medium text-red-700">{ttsError}</p>}
             </div>
           </div>
 
-          {/* Interactive Reflection Check-in */}
-          <div className="lg:col-span-5 rounded-2xl bg-[#F5F0E5] border border-[#173D2D]/10 p-5 space-y-4">
+          {/* Reflection check-in */}
+          <div className="lg:col-span-5 rounded-3xl bg-muted/70 p-5 sm:p-6 space-y-4">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-sm font-bold text-[#173D2D]">
-                Reflection Check-in
-              </span>
-              <span className="text-xs font-bold text-[#1E7F4F] inline-flex items-center gap-1 tabular-nums">
-                <ModernXpIcon size={16} />
-                {hasClaimedDailyToday ? 'Completed today' : '+15 XP'}
-              </span>
+              <span className="font-display text-lg font-medium">Reflection check-in</span>
+              <Badge variant={hasClaimedDailyToday ? 'success' : 'brand'} size="sm" radius="pill">
+                {hasClaimedDailyToday ? 'Done today' : '+15 XP'}
+              </Badge>
             </div>
 
-            <p className="text-sm font-medium text-[#252A26]">
-              {dailyScripture.quickQuestion.prompt}
-            </p>
+            <p className="text-sm font-medium leading-relaxed">{dailyScripture.quickQuestion.prompt}</p>
 
             <div className="space-y-2">
               {dailyScripture.quickQuestion.options.map((opt, idx) => {
                 const isSelected = selectedDailyOption === idx;
-                const showCorrect =
-                  dailyResult && idx === dailyScripture.quickQuestion.correctIndex;
+                const showCorrect = dailyResult && idx === dailyScripture.quickQuestion.correctIndex;
                 const showWrong = dailyResult && !dailyResult.correct && isSelected;
 
                 return (
@@ -918,14 +880,14 @@ export function HomeDashboard({
                       setSelectedDailyOption(idx);
                       setDailyResult(null);
                     }}
-                    className={`w-full min-h-[44px] px-4 py-2.5 rounded-xl text-left text-sm font-medium border transition-all cursor-pointer ${
+                    className={`w-full min-h-[48px] px-4 py-2.5 rounded-2xl text-left text-sm font-medium border transition-all cursor-pointer ${
                       showCorrect
-                        ? 'bg-[#E5F4EC] border-[#1E7F4F] text-[#173D2D]'
+                        ? 'bg-emerald-50 border-emerald-600 text-emerald-900'
                         : showWrong
-                          ? 'bg-[#FBEAEA] border-[#C63D3D] text-[#C63D3D]'
+                          ? 'bg-red-50 border-red-500 text-red-800'
                           : isSelected
-                            ? 'bg-[#173D2D] border-[#173D2D] text-[#F5F0E5]'
-                            : 'bg-[#FCF9F2] border-[#173D2D]/15 text-[#252A26] hover:border-[#173D2D]/40'
+                            ? 'bg-background border-emerald-700 ring-2 ring-emerald-700/25'
+                            : 'bg-background border-border hover:border-border-strong'
                     }`}
                   >
                     {opt}
@@ -936,57 +898,50 @@ export function HomeDashboard({
 
             {dailyResult && (
               <div
-                className={`rounded-xl p-3 text-xs leading-relaxed ${
-                  dailyResult.correct
-                    ? 'bg-[#E5F4EC] text-[#173D2D]'
-                    : 'bg-[#FBEAEA] text-[#9E2A2A]'
+                className={`rounded-2xl p-3.5 text-sm leading-relaxed ${
+                  dailyResult.correct ? 'bg-emerald-50 text-emerald-900' : 'bg-red-50 text-red-800'
                 }`}
               >
-                <p className="font-bold mb-0.5">
+                <p className="font-semibold mb-0.5">
                   {dailyResult.correct
                     ? dailyResult.alreadyClaimed
-                      ? 'Correct! You already earned today’s Daily Scripture XP.'
-                      : `Well read! +${dailyResult.xpAwarded} XP earned.`
-                    : 'Not quite — try again!'}
+                      ? 'Correct. You already earned today’s Daily Scripture XP.'
+                      : `Well read. +${dailyResult.xpAwarded} XP earned.`
+                    : 'Not quite. Try again.'}
                 </p>
                 <p>{dailyResult.explanation}</p>
               </div>
             )}
 
-            <button
-              type="button"
+            <Button
+              size="lg"
+              className="w-full"
               disabled={selectedDailyOption === null || checkingDaily}
+              loading={checkingDaily}
+              leftIcon={<ModernSparklesIcon size={18} />}
               onClick={handleCheckDaily}
-              className="w-full min-h-[44px] rounded-xl bg-[#173D2D] hover:bg-[#235741] disabled:opacity-45 disabled:cursor-not-allowed text-[#F5F0E5] font-display font-bold text-sm border-b-4 border-[#0F2B1F] transition-all cursor-pointer inline-flex items-center justify-center gap-2"
             >
-              <ModernSparklesIcon size={18} />
-              <span>{checkingDaily ? 'Checking...' : 'Check Reflection'}</span>
-            </button>
+              {checkingDaily ? 'Checking…' : 'Check reflection'}
+            </Button>
           </div>
         </div>
-      </section>
+      </Card>
 
-      {/* Explore All Learning Journeys Strip */}
+      {/* All learning journeys */}
       <section className="space-y-4">
-        <div className="flex items-center justify-between gap-4">
-          <h2 className="font-display text-xl font-extrabold text-[#173D2D]">
-            All Learning Journeys
+        <div className="flex items-end justify-between gap-4">
+          <h2 className="font-display text-2xl sm:text-3xl font-medium tracking-tight">
+            All learning journeys
           </h2>
-          <button
-            type="button"
-            onClick={onOpenJourneys}
-            className="text-sm font-bold text-[#173D2D] hover:underline cursor-pointer whitespace-nowrap"
-          >
-            Open Learning Map
-          </button>
+          <Button variant="link" onClick={onOpenJourneys}>
+            Open learning map
+          </Button>
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
           {JOURNEYS.map((journey) => {
             const lessons = journey.units.flatMap((u) => u.lessons);
-            const done = lessons.filter((l) =>
-              progress.completedLessonIds.includes(l.id),
-            ).length;
+            const done = lessons.filter((l) => progress.completedLessonIds.includes(l.id)).length;
             const pct = Math.round((done / lessons.length) * 100);
             const isCurrent = journey.id === activeJourney.id;
 
@@ -998,37 +953,36 @@ export function HomeDashboard({
                   playTapSound();
                   onStartLesson(getNextLessonForJourney(journey, progress.completedLessonIds).id);
                 }}
-                className={`group text-left rounded-2xl bg-[#FCF9F2] border transition-all overflow-hidden shadow-sm hover:-translate-y-0.5 cursor-pointer flex flex-col ${
-                  isCurrent ? 'border-[#173D2D] ring-1 ring-[#173D2D]/20' : 'border-[#173D2D]/12 hover:border-[#173D2D]/35'
-                }`}
+                className="group block text-left cursor-pointer"
               >
-                <div className="aspect-[4/3] w-full overflow-hidden bg-[#DCE5D9]/40">
-                  <img
-                    src={journey.coverImage}
-                    alt={journey.title}
-                    referrerPolicy="no-referrer"
-                    className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300"
-                  />
-                </div>
-                <div className="p-4 flex-1 flex flex-col justify-between gap-3">
-                  <div>
-                    <div className="text-xs text-[#252A26]/65 mb-1 tabular-nums">
-                      {done}/{lessons.length} lessons · {pct}%
-                    </div>
-                    <h3 className="font-display text-base font-bold text-[#173D2D]">
-                      {journey.title}
-                    </h3>
-                    <p className="text-xs text-[#252A26]/75 mt-1 line-clamp-2">
-                      {journey.subtitle}
-                    </p>
-                  </div>
-                  <div className="w-full h-2 rounded-full bg-[#DCE5D9] overflow-hidden">
-                    <div
-                      className="h-full rounded-full bg-[#173D2D]"
-                      style={{ width: `${Math.max(4, pct)}%` }}
+                <Card
+                  interactive
+                  className={`h-full flex flex-col ${isCurrent ? 'ring-2 ring-emerald-700/40' : ''}`}
+                >
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted">
+                    <img
+                      src={journey.coverImage}
+                      alt=""
+                      referrerPolicy="no-referrer"
+                      className="w-full h-full object-cover group-hover:scale-[1.04] transition-transform duration-500"
                     />
+                    {isCurrent && (
+                      <span className="absolute top-3 left-3 rounded-full bg-white/90 text-emerald-800 text-[11px] font-semibold px-2.5 py-1">
+                        In progress
+                      </span>
+                    )}
                   </div>
-                </div>
+                  <div className="p-4 flex-1 flex flex-col justify-between gap-3">
+                    <div className="space-y-1">
+                      <div className="text-xs text-muted-foreground tabular-nums">
+                        {done} of {lessons.length} lessons
+                      </div>
+                      <h3 className="font-display text-lg font-medium leading-snug">{journey.title}</h3>
+                      <p className="text-xs text-muted-foreground line-clamp-2">{journey.subtitle}</p>
+                    </div>
+                    <Progress size="sm" value={Math.max(3, pct)} label={`${journey.title} progress`} />
+                  </div>
+                </Card>
               </button>
             );
           })}

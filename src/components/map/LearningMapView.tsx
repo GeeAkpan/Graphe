@@ -23,6 +23,10 @@ import {
   ModernStreakIcon,
 } from '../icons/GrapheIcons';
 import { FolioMascot } from '../mascot/FolioMascot';
+import { Badge } from '@/components/wensity/badge';
+import { Button } from '@/components/wensity/button';
+import { Card } from '@/components/wensity/card';
+import { Progress } from '@/components/wensity/progress';
 
 interface LearningMapViewProps {
   progress: UserProgress;
@@ -93,18 +97,16 @@ export function LearningMapView({
                 setLockedNotice(null);
                 onSelectJourney(journey.id);
               }}
-              className={`min-h-[44px] px-4 py-2 rounded-2xl border text-left transition-all shrink-0 cursor-pointer flex items-center gap-2.5 ${
+              className={`min-h-[44px] px-4 py-2 rounded-full border text-left transition-all shrink-0 cursor-pointer flex items-center gap-2.5 ${
                 selected
-                  ? 'bg-[#173D2D] text-[#F5F0E5] border-[#173D2D] shadow-sm'
-                  : 'bg-[#FCF9F2] text-[#252A26] border-[#173D2D]/15 hover:border-[#173D2D]/40'
+                  ? 'bg-emerald-700 text-white border-emerald-700 shadow-sm'
+                  : 'bg-surface text-foreground border-border hover:border-emerald-700/40'
               }`}
             >
-              <span className="font-display text-sm font-bold whitespace-nowrap">
-                {journey.title}
-              </span>
+              <span className="text-sm font-medium whitespace-nowrap">{journey.title}</span>
               <span
-                className={`text-xs font-bold tabular-nums ${
-                  selected ? 'text-[#C5A46D]' : 'text-[#173D2D]/60'
+                className={`text-xs font-medium tabular-nums ${
+                  selected ? 'text-white/75' : 'text-muted-foreground'
                 }`}
               >
                 {jDone}/{jLessons.length}
@@ -114,81 +116,67 @@ export function LearningMapView({
         })}
       </div>
 
-      {/* Journey Hero Header */}
-      <div className="rounded-3xl bg-[#173D2D] text-[#F5F0E5] overflow-hidden shadow-sm border border-[#173D2D]">
-        <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
-          <div className="md:col-span-4 h-44 md:h-auto bg-[#0F2B1F]">
-            <img
-              src={activeJourney.coverImage}
-              alt={activeJourney.title}
-              referrerPolicy="no-referrer"
-              className="w-full h-full object-cover"
-            />
-          </div>
-          <div className="md:col-span-8 p-6 sm:p-7 flex flex-col justify-between gap-4">
-            <div className="space-y-2">
-              <div className="flex flex-wrap items-center gap-2 text-xs text-[#DCE5D9]">
-                <span>{activeJourney.subtitle}</span>
-                <span aria-hidden="true">·</span>
-                <span className="tabular-nums">
-                  {completedCount} of {allLessons.length} nodes completed
-                </span>
-              </div>
-              <h1 className="font-display text-2xl sm:text-3xl font-extrabold tracking-tight">
-                {activeJourney.title}
-              </h1>
-              <p className="text-sm text-[#DCE5D9]/90 leading-relaxed max-w-2xl">
-                {activeJourney.description}
-              </p>
+      {/* Journey hero */}
+      <Card className="overflow-hidden p-0">
+        <div className="relative h-52 sm:h-60 bg-emerald-950">
+          <img
+            src={activeJourney.coverImage}
+            alt={activeJourney.title}
+            referrerPolicy="no-referrer"
+            className="absolute inset-0 w-full h-full object-cover"
+          />
+          <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/35 to-transparent" />
+          <div className="relative h-full flex flex-col justify-end p-5 sm:p-8 text-white gap-2">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
+              <span>{activeJourney.subtitle}</span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">
+                {completedCount} of {allLessons.length} nodes completed
+              </span>
             </div>
-
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex-1 space-y-1.5">
-                <div className="flex items-center justify-between text-xs font-semibold">
-                  <span className="text-[#DCE5D9]">Journey Progress</span>
-                  <span className="text-[#C5A46D] tabular-nums">{pct}%</span>
-                </div>
-                <div className="w-full h-3 rounded-full bg-[#0F2B1F] overflow-hidden">
-                  <motion.div
-                    className="h-full rounded-full bg-[#C5A46D]"
-                    initial={prefersReducedMotion ? false : { width: 0 }}
-                    animate={{ width: `${Math.max(4, pct)}%` }}
-                    transition={{ duration: 0.5 }}
-                  />
-                </div>
-              </div>
-
-              <button
-                type="button"
-                onClick={() => {
-                  playTapSound();
-                  onStartLesson(nextLesson.id);
-                }}
-                className="min-h-[46px] px-5 py-2.5 rounded-2xl bg-[#C5A46D] hover:bg-[#D4B57E] active:translate-y-0.5 text-[#173D2D] font-display font-extrabold text-sm border-b-4 border-[#97763E] inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer transition-all"
-              >
-                <Play className="w-4 h-4 fill-current" />
-                <span>{journeyCompleted ? 'Review Journey' : 'Continue Path'}</span>
-              </button>
-            </div>
+            <h1 className="font-display text-3xl sm:text-5xl font-medium tracking-tight text-balance">
+              {activeJourney.title}
+            </h1>
+            <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-2xl line-clamp-2">
+              {activeJourney.description}
+            </p>
           </div>
         </div>
-      </div>
+
+        <div className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex-1 space-y-2">
+            <div className="flex items-center justify-between text-sm">
+              <span className="text-muted-foreground">Journey progress</span>
+              <span className="font-semibold tabular-nums">{pct}%</span>
+            </div>
+            <Progress size="lg" value={Math.max(4, pct)} label="Journey progress" />
+          </div>
+
+          <Button
+            size="lg"
+            leftIcon={<Play className="fill-current" />}
+            className="w-full sm:w-auto sm:min-w-[190px] shrink-0"
+            onClick={() => {
+              playTapSound();
+              onStartLesson(nextLesson.id);
+            }}
+          >
+            {journeyCompleted ? 'Review journey' : 'Continue path'}
+          </Button>
+        </div>
+      </Card>
 
       {/* Locked Lesson Toast / Folio Guidance */}
       {lockedNotice && (
         <motion.div
           initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
           animate={{ opacity: 1, y: 0 }}
-          className="rounded-2xl bg-[#FCF9F2] border border-[#C5A46D]/50 px-5 py-3.5 flex items-center justify-between gap-4 shadow-sm"
+          className="rounded-2xl bg-surface border border-gold/50 px-5 py-3.5 flex items-center justify-between gap-4 shadow-sm"
         >
           <FolioMascot mood="encouraging" size="xs" message={lockedNotice} />
-          <button
-            type="button"
-            onClick={() => setLockedNotice(null)}
-            className="text-xs font-bold text-[#173D2D] hover:underline shrink-0 cursor-pointer px-2 py-1"
-          >
+          <Button size="sm" variant="ghost" onClick={() => setLockedNotice(null)}>
             Dismiss
-          </button>
+          </Button>
         </motion.div>
       )}
 
@@ -202,19 +190,24 @@ export function LearningMapView({
           return (
             <section
               key={unit.id}
-              className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/12 p-4 sm:p-8 shadow-sm overflow-hidden"
+              className="rounded-3xl bg-surface border border-border p-4 sm:p-8 shadow-sm overflow-hidden"
             >
               {/* Unit Banner */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 sm:pb-6 border-b border-[#173D2D]/10">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-5 sm:pb-6 border-b border-border">
                 <div>
-                  <h2 className="font-display text-lg sm:text-xl font-extrabold text-[#173D2D]">
+                  <h2 className="font-display text-2xl font-medium tracking-tight">
                     {unit.title}
                   </h2>
-                  <p className="text-sm text-[#252A26]/75 mt-0.5">{unit.description}</p>
+                  <p className="text-sm text-muted-foreground mt-1">{unit.description}</p>
                 </div>
-                <div className="text-xs font-bold text-[#173D2D] bg-[#DCE5D9]/60 px-3.5 py-2 rounded-xl whitespace-nowrap self-start sm:self-auto tabular-nums">
+                <Badge
+                  variant={unitDone === unit.lessons.length ? 'success' : 'neutral'}
+                  size="md"
+                  radius="pill"
+                  className="self-start sm:self-auto tabular-nums"
+                >
                   {unitDone} / {unit.lessons.length} complete
-                </div>
+                </Badge>
               </div>
 
               {/* Winding Path Canvas */}
@@ -235,14 +228,14 @@ export function LearningMapView({
                   const isLastInUnit = lessonIdx === unit.lessons.length - 1;
 
                   const nodeColorClass = completed
-                    ? 'bg-[#1E7F4F] border-[#135735] text-white'
+                    ? 'bg-emerald-600 text-white shadow-emerald-700/30'
                     : isCurrent
                       ? lesson.kind === 'challenge'
-                        ? 'bg-[#D96B27] border-[#A34B15] text-white'
-                        : 'bg-[#C5A46D] border-[#97763E] text-[#173D2D]'
+                        ? 'bg-orange-500 text-white shadow-orange-500/40'
+                        : 'bg-gold text-emerald-950 shadow-gold/50'
                       : unlocked
-                        ? 'bg-[#173D2D] border-[#0F2B1F] text-[#F5F0E5]'
-                        : 'bg-[#DCE5D9] border-[#B9CBB4] text-[#252A26]/45';
+                        ? 'bg-emerald-800 text-white shadow-emerald-900/25'
+                        : 'bg-muted text-muted-foreground shadow-none';
 
                   return (
                     <div key={lesson.id} className="relative flex flex-col items-center w-full">
@@ -255,7 +248,7 @@ export function LearningMapView({
                           <motion.div
                             animate={prefersReducedMotion ? undefined : { y: [0, -5, 0] }}
                             transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-                            className="px-3.5 py-1.5 rounded-xl bg-[#173D2D] text-[#F5F0E5] font-display text-xs font-bold shadow-md flex items-center gap-1.5"
+                            className="px-3.5 py-1.5 rounded-full bg-emerald-800 text-white text-xs font-medium shadow-md flex items-center gap-1.5"
                           >
                             <ModernSparklesIcon size={16} />
                             <span>Up Next</span>
@@ -274,7 +267,7 @@ export function LearningMapView({
                               aria-hidden="true"
                               animate={{ scale: [1, 1.24, 1], opacity: [0.45, 0, 0.45] }}
                               transition={{ duration: 2.1, repeat: Infinity }}
-                              className="absolute -inset-2 rounded-full bg-[#C5A46D]/45"
+                              className="absolute -inset-2 rounded-full bg-gold/45"
                             />
                           )}
 
@@ -300,7 +293,7 @@ export function LearningMapView({
                             aria-label={`${lesson.title} (${
                               completed ? 'Completed' : unlocked ? 'Available' : 'Locked'
                             })`}
-                            className={`relative w-20 h-20 rounded-full border-b-[6px] flex items-center justify-center shadow-md transition-colors cursor-pointer focus:outline-none focus-visible:ring-4 focus-visible:ring-[#173D2D]/40 ${nodeColorClass}`}
+                            className={`relative w-20 h-20 rounded-full ring-4 ring-surface flex items-center justify-center shadow-lg transition-colors cursor-pointer focus:outline-none focus-visible:ring-emerald-700/50 ${nodeColorClass}`}
                           >
                             {renderNodeIcon(lesson, completed, unlocked)}
                           </motion.button>
@@ -321,17 +314,17 @@ export function LearningMapView({
                           }}
                           className={`text-center sm:text-left max-w-[230px] rounded-2xl px-3.5 py-2.5 transition-colors cursor-pointer ${
                             isCurrent
-                              ? 'bg-[#F5F0E5] border border-[#C5A46D]/50 shadow-xs'
-                              : 'hover:bg-[#F5F0E5]/80'
+                              ? 'bg-ivory border border-gold/50 shadow-xs'
+                              : 'hover:bg-muted/60'
                           }`}
                         >
-                          <div className="text-[11px] font-semibold text-[#173D2D]/65">
+                          <div className="text-[11px] font-medium uppercase tracking-wider text-gold-deep">
                             {getNodeKindLabel(lesson.kind)} · +{lesson.xpReward} XP
                           </div>
-                          <div className="font-display text-sm font-bold text-[#173D2D]">
+                          <div className="font-display text-base font-medium leading-snug">
                             {lesson.title}
                           </div>
-                          <div className="text-xs text-[#252A26]/70 mt-0.5">
+                          <div className="text-xs text-muted-foreground mt-0.5">
                             {lesson.scriptureFocus}
                           </div>
                         </button>
@@ -347,7 +340,7 @@ export function LearningMapView({
                           >
                             <path
                               d={`M ${128 + offsetX} 0 C ${128 + offsetX} 28, ${128 + nextOffsetX} 28, ${128 + nextOffsetX} 56`}
-                              stroke={completed ? '#1E7F4F' : '#B9CBB4'}
+                              stroke={completed ? '#059669' : '#D6D3C8'}
                               strokeWidth="5"
                               strokeDasharray={completed ? undefined : '7 7'}
                               strokeLinecap="round"
@@ -368,8 +361,8 @@ export function LearningMapView({
       <div
         className={`rounded-3xl p-6 border flex flex-col sm:flex-row items-center justify-between gap-4 ${
           journeyCompleted
-            ? 'bg-[#E5F4EC] border-[#1E7F4F]/35'
-            : 'bg-[#FCF9F2] border-[#173D2D]/12'
+            ? 'bg-emerald-50 border-emerald-200'
+            : 'bg-surface border-border'
         }`}
       >
         <FolioMascot
@@ -381,10 +374,10 @@ export function LearningMapView({
               : `Finish all ${allLessons.length} nodes in ${activeJourney.title} to earn the Journey Completion Milestone.`
           }
         />
-        <div className="flex items-center gap-2 text-sm font-bold text-[#173D2D] shrink-0">
+        <div className="flex items-center gap-2 text-sm font-medium shrink-0">
           <ModernAwardIcon size={22} />
           <span className="tabular-nums">
-            {completedCount} / {allLessons.length} Complete
+            {completedCount} / {allLessons.length} complete
           </span>
         </div>
       </div>

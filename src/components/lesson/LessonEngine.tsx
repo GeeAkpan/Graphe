@@ -29,6 +29,10 @@ import {
   setSoundEnabled,
 } from '../../utils/sound';
 import { FolioMascot } from '../mascot/FolioMascot';
+import { Badge } from '@/components/wensity/badge';
+import { Button } from '@/components/wensity/button';
+import { Card } from '@/components/wensity/card';
+import { Progress } from '@/components/wensity/progress';
 
 export type LessonAnswerRecord = Record<
   string,
@@ -236,6 +240,20 @@ export function LessonEngine({
     setOrderItems(copy);
   };
 
+  type OptionState = 'idle' | 'selected' | 'correct' | 'wrong' | 'paired';
+  const optionClass = (state: OptionState) =>
+    ({
+      idle: 'bg-surface border-border hover:border-emerald-700/40 hover:bg-muted/40 text-foreground',
+      selected: 'bg-emerald-50 border-emerald-700 ring-2 ring-emerald-700/20 text-emerald-950',
+      correct: 'bg-emerald-50 border-emerald-600 text-emerald-900',
+      wrong: 'bg-red-50 border-red-500 text-red-900',
+      paired: 'bg-gold/15 border-gold text-foreground',
+    })[state];
+
+  const eyebrow = (text: string) => (
+    <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-deep">{text}</p>
+  );
+
   const renderScriptureStep = (step: ScriptureStep) => {
     const phrase = step.highlightPhrase;
     let before = step.passage;
@@ -251,35 +269,32 @@ export function LessonEngine({
 
     return (
       <div className="space-y-6">
-        <div className="flex items-center gap-2 text-xs font-bold text-[#173D2D]/70">
-          <ModernScrollIcon size={18} />
-          <span>Scripture Reading</span>
-          <span aria-hidden="true">·</span>
-          <span>{step.reference}</span>
+        <div className="space-y-2">
+          <div className="flex items-center gap-2 text-xs font-medium text-muted-foreground">
+            <ModernScrollIcon size={18} />
+            <span>Scripture reading</span>
+            <span aria-hidden="true">·</span>
+            <span>{step.reference}</span>
+          </div>
+          <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-tight text-balance leading-tight">
+            {step.title}
+          </h2>
         </div>
 
-        <h2 className="font-display text-2xl sm:text-3xl font-extrabold text-[#173D2D] text-balance">
-          {step.title}
-        </h2>
-
-        <div className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/15 p-6 sm:p-8 shadow-sm">
-          <blockquote className="text-lg sm:text-xl leading-relaxed font-medium text-[#173D2D]">
+        <Card className="p-6 sm:p-10">
+          <blockquote className="font-display text-2xl sm:text-3xl leading-[1.45] text-foreground">
             “{before}
             {highlighted && (
-              <mark className="bg-[#C5A46D]/25 text-[#173D2D] px-1.5 py-0.5 rounded-md font-semibold">
-                {highlighted}
-              </mark>
+              <mark className="bg-gold/30 text-foreground px-1.5 py-0.5 rounded-lg">{highlighted}</mark>
             )}
             {after}”
           </blockquote>
-          <p className="mt-4 text-xs font-bold text-[#A68449]">{step.reference}</p>
-        </div>
+          <p className="mt-5 text-sm font-semibold text-gold-deep tracking-wide">{step.reference}</p>
+        </Card>
 
-        <div className="rounded-2xl bg-[#DCE5D9]/55 border border-[#173D2D]/10 p-5 text-sm sm:text-base text-[#252A26] leading-relaxed">
-          <span className="font-display font-bold text-[#173D2D] block mb-1">
-            Context & Insight
-          </span>
-          {step.insight}
+        <div className="rounded-3xl bg-muted/80 p-5 sm:p-6 space-y-1.5">
+          <span className="font-display text-lg font-medium block">Context and insight</span>
+          <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">{step.insight}</p>
         </div>
       </div>
     );
@@ -287,16 +302,25 @@ export function LessonEngine({
 
   const renderMultipleChoice = (step: MultipleChoiceStep) => (
     <div className="space-y-6">
-      <div className="text-xs font-bold text-[#173D2D]/70">Choose the best answer</div>
-      <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#173D2D] leading-snug text-balance">
-        {step.prompt}
-      </h2>
+      <div className="space-y-2">
+        {eyebrow('Choose the best answer')}
+        <h2 className="font-display text-2xl sm:text-3xl font-medium tracking-tight leading-snug text-balance">
+          {step.prompt}
+        </h2>
+      </div>
 
       <div className="space-y-3">
         {step.options.map((option, idx) => {
           const isSelected = mcChoice === idx;
           const isSolvedCorrect = checkedState && idx === step.correctIndex;
           const isSolvedWrong = checkedState && !checkedState.correct && isSelected;
+          const state: OptionState = isSolvedCorrect
+            ? 'correct'
+            : isSolvedWrong
+              ? 'wrong'
+              : isSelected
+                ? 'selected'
+                : 'idle';
 
           return (
             <motion.button
@@ -308,26 +332,22 @@ export function LessonEngine({
                 playTapSound();
                 setMcChoice(idx);
               }}
-              className={`w-full min-h-[56px] p-4 rounded-2xl border-2 text-left flex items-center gap-3.5 transition-all cursor-pointer ${
-                isSolvedCorrect
-                  ? 'bg-[#E5F4EC] border-[#1E7F4F] text-[#173D2D]'
-                  : isSolvedWrong
-                    ? 'bg-[#FBEAEA] border-[#C63D3D] text-[#9E2A2A]'
-                    : isSelected
-                      ? 'bg-[#173D2D] border-[#173D2D] text-[#F5F0E5] shadow-sm'
-                      : 'bg-[#FCF9F2] border-[#173D2D]/15 text-[#252A26] hover:border-[#173D2D]/40'
-              }`}
+              className={`w-full min-h-[60px] px-4 py-3.5 rounded-2xl border text-left flex items-center gap-4 transition-all cursor-pointer ${optionClass(state)}`}
             >
               <span
-                className={`w-8 h-8 rounded-xl flex items-center justify-center font-display text-xs font-extrabold shrink-0 ${
-                  isSelected && !checkedState
-                    ? 'bg-[#C5A46D] text-[#173D2D]'
-                    : 'bg-[#F5F0E5] text-[#173D2D] border border-[#173D2D]/15'
+                className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold shrink-0 tabular-nums ${
+                  state === 'selected'
+                    ? 'bg-emerald-700 text-white'
+                    : state === 'correct'
+                      ? 'bg-emerald-600 text-white'
+                      : state === 'wrong'
+                        ? 'bg-red-500 text-white'
+                        : 'bg-muted text-muted-foreground'
                 }`}
               >
                 {idx + 1}
               </span>
-              <span className="font-medium text-sm sm:text-base">{option}</span>
+              <span className="font-medium text-base">{option}</span>
             </motion.button>
           );
         })}
@@ -337,16 +357,25 @@ export function LessonEngine({
 
   const renderTrueFalse = (step: TrueFalseStep) => (
     <div className="space-y-6">
-      <div className="text-xs font-bold text-[#173D2D]/70">True or False</div>
-      <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#173D2D] leading-snug text-balance">
-        {step.statement}
-      </h2>
+      <div className="space-y-2">
+        {eyebrow('True or false')}
+        <h2 className="font-display text-2xl sm:text-3xl font-medium tracking-tight leading-snug text-balance">
+          {step.statement}
+        </h2>
+      </div>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2">
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 pt-1">
         {[true, false].map((val) => {
           const isSelected = tfChoice === val;
           const isSolvedCorrect = checkedState && val === step.correctAnswer;
           const isSolvedWrong = checkedState && !checkedState.correct && isSelected;
+          const state: OptionState = isSolvedCorrect
+            ? 'correct'
+            : isSolvedWrong
+              ? 'wrong'
+              : isSelected
+                ? 'selected'
+                : 'idle';
 
           return (
             <motion.button
@@ -358,17 +387,9 @@ export function LessonEngine({
                 playTapSound();
                 setTfChoice(val);
               }}
-              className={`min-h-[88px] p-5 rounded-2xl border-2 border-b-4 flex items-center justify-center gap-3 font-display text-lg font-extrabold transition-all cursor-pointer ${
-                isSolvedCorrect
-                  ? 'bg-[#E5F4EC] border-[#1E7F4F] text-[#173D2D]'
-                  : isSolvedWrong
-                    ? 'bg-[#FBEAEA] border-[#C63D3D] text-[#9E2A2A]'
-                    : isSelected
-                      ? 'bg-[#173D2D] border-[#0F2B1F] text-[#F5F0E5]'
-                      : 'bg-[#FCF9F2] border-[#173D2D]/18 text-[#173D2D] hover:border-[#173D2D]/40'
-              }`}
+              className={`min-h-[104px] sm:min-h-[120px] p-5 rounded-3xl border flex flex-col items-center justify-center gap-2 font-display text-xl font-medium transition-all cursor-pointer ${optionClass(state)}`}
             >
-              {val ? <CheckCircle2 className="w-6 h-6" /> : <XCircle className="w-6 h-6" />}
+              {val ? <CheckCircle2 className="w-7 h-7" /> : <XCircle className="w-7 h-7" />}
               <span>{val ? 'True' : 'False'}</span>
             </motion.button>
           );
@@ -379,10 +400,10 @@ export function LessonEngine({
 
   const renderFillBlank = (step: FillBlankStep) => (
     <div className="space-y-6">
-      <div className="text-xs font-bold text-[#173D2D]/70">Complete the Scripture verse</div>
+      {eyebrow('Complete the verse')}
 
-      <div className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/15 p-6 sm:p-8 shadow-sm">
-        <p className="font-display text-xl sm:text-2xl font-bold text-[#173D2D] leading-relaxed">
+      <Card className="p-6 sm:p-10">
+        <p className="font-display text-2xl sm:text-3xl leading-[1.6] text-foreground">
           “{step.beforeBlank}
           <button
             type="button"
@@ -393,26 +414,26 @@ export function LessonEngine({
                 setBlankWord(null);
               }
             }}
-            className={`inline-flex items-center justify-center min-w-[110px] px-3 py-1 mx-1 rounded-xl border-b-2 font-extrabold transition-colors ${
+            className={`inline-flex items-center justify-center min-w-[120px] px-3.5 py-0.5 mx-1 rounded-xl border-b-2 font-medium align-baseline transition-colors ${
               checkedState
                 ? checkedState.correct
-                  ? 'bg-[#E5F4EC] text-[#1E7F4F] border-[#1E7F4F]'
-                  : 'bg-[#FBEAEA] text-[#C63D3D] border-[#C63D3D]'
+                  ? 'bg-emerald-50 text-emerald-800 border-emerald-600'
+                  : 'bg-red-50 text-red-700 border-red-500'
                 : blankWord
-                  ? 'bg-[#173D2D] text-[#C5A46D] border-[#0F2B1F] cursor-pointer'
-                  : 'bg-[#DCE5D9]/70 text-[#173D2D]/40 border-[#173D2D]/30'
+                  ? 'bg-emerald-700 text-white border-emerald-900 cursor-pointer'
+                  : 'bg-muted text-muted-foreground border-border-strong'
             }`}
           >
             {blankWord ?? '_____'}
           </button>
           {step.afterBlank}”
         </p>
-        <p className="mt-3 text-xs font-bold text-[#A68449]">{step.reference}</p>
-      </div>
+        <p className="mt-5 text-sm font-semibold text-gold-deep tracking-wide">{step.reference}</p>
+      </Card>
 
-      <div className="space-y-2">
-        <p className="text-xs font-bold text-[#252A26]/65">Tap a word to fill the blank</p>
-        <div className="flex flex-wrap gap-3">
+      <div className="space-y-3">
+        <p className="text-sm text-muted-foreground">Tap a word to fill the blank</p>
+        <div className="flex flex-wrap gap-2.5">
           {step.wordBank.map((word) => {
             const active = blankWord === word;
             return (
@@ -424,10 +445,8 @@ export function LessonEngine({
                   playTapSound();
                   setBlankWord(active ? null : word);
                 }}
-                className={`min-h-[46px] px-5 py-2.5 rounded-2xl border-2 border-b-4 font-display text-sm font-bold transition-all cursor-pointer ${
-                  active
-                    ? 'bg-[#C5A46D] border-[#97763E] text-[#173D2D]'
-                    : 'bg-[#FCF9F2] border-[#173D2D]/18 text-[#173D2D] hover:border-[#173D2D]/45'
+                className={`min-h-[48px] px-5 py-2 rounded-full border font-display text-base font-medium transition-all cursor-pointer ${
+                  active ? optionClass('selected') : optionClass('idle')
                 }`}
               >
                 {word}
@@ -443,39 +462,49 @@ export function LessonEngine({
     const usedRightValues = new Set(Object.values(matchedPairs));
 
     return (
-      <div className="space-y-5">
-        <div className="flex items-center justify-between gap-2">
-          <span className="text-xs font-bold text-[#173D2D]/70">
-            Tap a term on the left, then its match on the right
-          </span>
-          {!checkedState && Object.keys(matchedPairs).length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                playTapSound();
-                setMatchedPairs({});
-                setSelectedLeft(null);
-              }}
-              className="text-xs font-bold text-[#173D2D] inline-flex items-center gap-1 hover:underline cursor-pointer"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span>Reset</span>
-            </button>
-          )}
+      <div className="space-y-6">
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            {eyebrow('Match the pairs')}
+            {!checkedState && Object.keys(matchedPairs).length > 0 && (
+              <Button
+                size="sm"
+                variant="ghost"
+                leftIcon={<RotateCcw />}
+                onClick={() => {
+                  playTapSound();
+                  setMatchedPairs({});
+                  setSelectedLeft(null);
+                }}
+              >
+                Reset
+              </Button>
+            )}
+          </div>
+          <h2 className="font-display text-2xl sm:text-3xl font-medium tracking-tight text-balance">
+            {step.prompt}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Tap a term on the left, then its match on the right.
+          </p>
         </div>
 
-        <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#173D2D] text-balance">
-          {step.prompt}
-        </h2>
-
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          {/* Left Column */}
           <div className="space-y-2.5">
             {step.pairs.map((pair, idx) => {
               const isSelected = selectedLeft === pair.left;
               const pairedValue = matchedPairs[pair.left];
               const isPairCorrect = checkedState && pairedValue === pair.right;
               const isPairWrong = checkedState && pairedValue && pairedValue !== pair.right;
+              const state: OptionState = isPairCorrect
+                ? 'correct'
+                : isPairWrong
+                  ? 'wrong'
+                  : isSelected
+                    ? 'selected'
+                    : pairedValue
+                      ? 'paired'
+                      : 'idle';
 
               return (
                 <button
@@ -486,23 +515,13 @@ export function LessonEngine({
                     playTapSound();
                     setSelectedLeft(isSelected ? null : pair.left);
                   }}
-                  className={`w-full min-h-[54px] p-3.5 rounded-2xl border-2 text-left text-sm font-bold transition-all cursor-pointer flex items-center justify-between gap-2 ${
-                    isPairCorrect
-                      ? 'bg-[#E5F4EC] border-[#1E7F4F] text-[#173D2D]'
-                      : isPairWrong
-                        ? 'bg-[#FBEAEA] border-[#C63D3D] text-[#9E2A2A]'
-                        : isSelected
-                          ? 'bg-[#173D2D] border-[#173D2D] text-[#F5F0E5]'
-                          : pairedValue
-                            ? 'bg-[#F8F0DC] border-[#C5A46D] text-[#173D2D]'
-                            : 'bg-[#FCF9F2] border-[#173D2D]/15 text-[#173D2D] hover:border-[#173D2D]/40'
-                  }`}
+                  className={`w-full min-h-[58px] px-4 py-3 rounded-2xl border text-left text-base font-medium transition-all cursor-pointer flex items-center justify-between gap-2 ${optionClass(state)}`}
                 >
                   <span>
                     {idx + 1}. {pair.left}
                   </span>
                   {pairedValue && (
-                    <span className="text-[11px] font-semibold opacity-80 truncate max-w-[110px]">
+                    <span className="text-xs font-medium opacity-75 truncate max-w-[110px]">
                       → {pairedValue}
                     </span>
                   )}
@@ -511,7 +530,6 @@ export function LessonEngine({
             })}
           </div>
 
-          {/* Right Column */}
           <div className="space-y-2.5">
             {shuffledRightOptions.map((rightVal) => {
               const isUsed = usedRightValues.has(rightVal);
@@ -529,7 +547,6 @@ export function LessonEngine({
                     if (selectedLeft) {
                       setMatchedPairs((prev) => {
                         const updated = { ...prev };
-                        // Clear if rightVal was already assigned elsewhere
                         for (const [k, v] of Object.entries(updated)) {
                           if (v === rightVal) delete updated[k];
                         }
@@ -545,12 +562,12 @@ export function LessonEngine({
                       });
                     }
                   }}
-                  className={`w-full min-h-[54px] p-3.5 rounded-2xl border-2 text-left text-sm font-medium transition-all cursor-pointer ${
+                  className={`w-full min-h-[58px] px-4 py-3 rounded-2xl border text-left text-base transition-all cursor-pointer ${
                     isUsed
-                      ? 'bg-[#DCE5D9]/70 border-[#173D2D]/30 text-[#173D2D]'
+                      ? 'bg-muted border-border text-muted-foreground'
                       : selectedLeft
-                        ? 'bg-[#FCF9F2] border-[#C5A46D] text-[#173D2D] hover:bg-[#F8F0DC]'
-                        : 'bg-[#FCF9F2] border-[#173D2D]/15 text-[#252A26]'
+                        ? 'bg-surface border-gold text-foreground hover:bg-gold/10'
+                        : optionClass('idle')
                   }`}
                 >
                   {rightVal}
@@ -564,57 +581,53 @@ export function LessonEngine({
   };
 
   const renderOrdering = (step: OrderingStep) => (
-    <div className="space-y-5">
-      <div className="text-xs font-bold text-[#173D2D]/70">
-        Arrange in the correct order using the arrows
+    <div className="space-y-6">
+      <div className="space-y-2">
+        {eyebrow('Put in order')}
+        <h2 className="font-display text-2xl sm:text-3xl font-medium tracking-tight text-balance">
+          {step.prompt}
+        </h2>
+        <p className="text-sm text-muted-foreground">Use the arrows to arrange the items.</p>
       </div>
-      <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#173D2D] text-balance">
-        {step.prompt}
-      </h2>
 
       <div className="space-y-2.5">
         {orderItems.map((item, idx) => {
           const isCorrectSlot = checkedState && step.itemsInCorrectOrder[idx] === item;
           const isWrongSlot = checkedState && step.itemsInCorrectOrder[idx] !== item;
+          const state: OptionState = isCorrectSlot ? 'correct' : isWrongSlot ? 'wrong' : 'idle';
 
           return (
             <div
               key={item}
-              className={`rounded-2xl border-2 p-3.5 flex items-center justify-between gap-3 ${
-                isCorrectSlot
-                  ? 'bg-[#E5F4EC] border-[#1E7F4F] text-[#173D2D]'
-                  : isWrongSlot
-                    ? 'bg-[#FBEAEA] border-[#C63D3D] text-[#9E2A2A]'
-                    : 'bg-[#FCF9F2] border-[#173D2D]/15 text-[#173D2D]'
-              }`}
+              className={`rounded-2xl border px-3.5 py-2.5 flex items-center justify-between gap-3 ${optionClass(state)}`}
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="w-7 h-7 rounded-lg bg-[#F5F0E5] border border-[#173D2D]/15 flex items-center justify-center font-display text-xs font-extrabold shrink-0 tabular-nums">
+                <span className="w-8 h-8 rounded-full bg-muted text-muted-foreground flex items-center justify-center text-sm font-semibold shrink-0 tabular-nums">
                   {idx + 1}
                 </span>
-                <span className="text-sm sm:text-base font-semibold">{item}</span>
+                <span className="text-base font-medium">{item}</span>
               </div>
 
               {!checkedState && (
-                <div className="flex items-center gap-1.5 shrink-0">
-                  <button
-                    type="button"
+                <div className="flex items-center gap-1 shrink-0">
+                  <Button
+                    size="icon"
+                    variant="ghost"
                     disabled={idx === 0}
                     onClick={() => moveOrderItem(idx, -1)}
                     aria-label={`Move "${item}" up`}
-                    className="w-11 h-11 rounded-xl bg-[#F5F0E5] hover:bg-[#DCE5D9] disabled:opacity-35 flex items-center justify-center cursor-pointer transition-colors"
                   >
-                    <ArrowUp className="w-4 h-4" />
-                  </button>
-                  <button
-                    type="button"
+                    <ArrowUp />
+                  </Button>
+                  <Button
+                    size="icon"
+                    variant="ghost"
                     disabled={idx === orderItems.length - 1}
                     onClick={() => moveOrderItem(idx, 1)}
                     aria-label={`Move "${item}" down`}
-                    className="w-11 h-11 rounded-xl bg-[#F5F0E5] hover:bg-[#DCE5D9] disabled:opacity-35 flex items-center justify-center cursor-pointer transition-colors"
                   >
-                    <ArrowDown className="w-4 h-4" />
-                  </button>
+                    <ArrowDown />
+                  </Button>
                 </div>
               )}
             </div>
@@ -625,47 +638,38 @@ export function LessonEngine({
   );
 
   return (
-    <div className="min-h-dvh bg-[#F5F0E5] flex flex-col overflow-x-hidden">
-      {/* Focused Lesson Top Bar */}
-      <header className="sticky top-0 z-30 bg-[#F5F0E5]/95 backdrop-blur-md border-b border-[#173D2D]/10 pt-safe">
+    <div className="min-h-dvh bg-ivory flex flex-col overflow-x-clip">
+      {/* Focused lesson top bar */}
+      <header className="sticky top-0 z-30 bg-ivory/90 backdrop-blur-md border-b border-border pt-safe">
         <div className="max-w-3xl mx-auto px-3.5 sm:px-4 h-14 sm:h-16 flex items-center gap-3 sm:gap-4">
-          <button
-            type="button"
-            onClick={onExit}
-            aria-label="Exit lesson"
-            className="w-11 h-11 rounded-xl hover:bg-[#DCE5D9]/60 flex items-center justify-center text-[#173D2D] cursor-pointer shrink-0 transition-colors"
-          >
-            <X className="w-6 h-6" />
-          </button>
+          <Button size="icon" variant="ghost" onClick={onExit} aria-label="Exit lesson">
+            <X />
+          </Button>
 
-          <div className="flex-1 space-y-1">
-            <div className="w-full h-3.5 rounded-full bg-[#DCE5D9] overflow-hidden">
-              <motion.div
-                className="h-full rounded-full bg-[#1E7F4F]"
-                initial={false}
-                animate={{ width: `${Math.max(4, progressPct)}%` }}
-                transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-              />
-            </div>
-          </div>
+          <Progress
+            className="flex-1"
+            size="lg"
+            value={Math.max(4, progressPct)}
+            label="Lesson progress"
+          />
 
-          <span className="text-xs font-bold text-[#173D2D]/70 tabular-nums whitespace-nowrap">
-            {showIntro ? 'Intro' : `${stepIndex + 1} / ${lesson.steps.length}`}
+          <span className="text-xs font-medium text-muted-foreground tabular-nums whitespace-nowrap">
+            {showIntro ? 'Intro' : `${stepIndex + 1} of ${lesson.steps.length}`}
           </span>
 
-          <button
-            type="button"
+          <Button
+            size="icon"
+            variant="ghost"
             onClick={toggleSound}
             aria-label={soundOn ? 'Mute sound effects' : 'Unmute sound effects'}
-            className="w-11 h-11 rounded-xl hover:bg-[#DCE5D9]/60 flex items-center justify-center text-[#173D2D] cursor-pointer shrink-0 transition-colors"
           >
-            {soundOn ? <Volume2 className="w-5 h-5" /> : <VolumeX className="w-5 h-5" />}
-          </button>
+            {soundOn ? <Volume2 /> : <VolumeX />}
+          </Button>
         </div>
       </header>
 
-      {/* Main Stage */}
-      <main className="flex-1 flex flex-col justify-center max-w-2xl w-full mx-auto px-4 py-6 sm:py-8 pb-52 sm:pb-40">
+      {/* Main stage */}
+      <main className="flex-1 flex flex-col justify-center max-w-2xl w-full mx-auto px-4 py-6 sm:py-10 pb-56 sm:pb-44">
         <AnimatePresence mode="wait">
           {showIntro ? (
             <motion.div
@@ -674,35 +678,43 @@ export function LessonEngine({
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReducedMotion ? undefined : { opacity: 0, y: -12 }}
               transition={{ duration: 0.2 }}
-              className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/15 p-5 sm:p-10 text-center space-y-5 sm:space-y-6 shadow-sm"
             >
-              <div className="flex justify-center">
-                <FolioMascot mood="waving" size="lg" />
-              </div>
-
-              <div className="space-y-2">
-                <div className="text-xs font-bold text-[#A68449]">
-                  {lesson.scriptureFocus} · {lesson.estimatedMinutes} min ·{' '}
-                  {alreadyCompleted ? 'Review Practice' : `+${lesson.xpReward} XP`}
+              <Card className="p-6 sm:p-12 text-center space-y-6 sm:space-y-8">
+                <div className="flex justify-center">
+                  <FolioMascot mood="waving" size="lg" />
                 </div>
-                <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#173D2D] text-balance">
-                  {lesson.title}
-                </h1>
-                <p className="text-sm sm:text-base text-[#252A26]/80 max-w-md mx-auto">
-                  {lesson.subtitle}. Take your time—each screen brings one clear insight or question.
-                </p>
-              </div>
 
-              <button
-                type="button"
-                onClick={() => {
-                  playTapSound();
-                  setShowIntro(false);
-                }}
-                className="w-full sm:w-auto min-h-[50px] px-8 py-3 rounded-2xl bg-[#173D2D] hover:bg-[#235741] active:translate-y-0.5 text-[#F5F0E5] font-display font-extrabold text-base border-b-4 border-[#0F2B1F] cursor-pointer transition-all"
-              >
-                Begin Lesson
-              </button>
+                <div className="space-y-3">
+                  <div className="flex flex-wrap items-center justify-center gap-2">
+                    <Badge variant="neutral" size="md" radius="pill">
+                      {lesson.scriptureFocus}
+                    </Badge>
+                    <Badge variant="neutral" size="md" radius="pill">
+                      {lesson.estimatedMinutes} min
+                    </Badge>
+                    <Badge variant={alreadyCompleted ? 'neutral' : 'brand'} size="md" radius="pill">
+                      {alreadyCompleted ? 'Review practice' : `+${lesson.xpReward} XP`}
+                    </Badge>
+                  </div>
+                  <h1 className="font-display text-3xl sm:text-5xl font-medium tracking-tight text-balance leading-[1.08]">
+                    {lesson.title}
+                  </h1>
+                  <p className="text-base text-muted-foreground max-w-md mx-auto text-balance">
+                    {lesson.subtitle}. Take your time. Each screen brings one clear insight or question.
+                  </p>
+                </div>
+
+                <Button
+                  size="lg"
+                  className="w-full sm:w-auto sm:min-w-[220px]"
+                  onClick={() => {
+                    playTapSound();
+                    setShowIntro(false);
+                  }}
+                >
+                  Begin lesson
+                </Button>
+              </Card>
             </motion.div>
           ) : (
             <motion.div
@@ -712,13 +724,10 @@ export function LessonEngine({
               exit={prefersReducedMotion ? undefined : { opacity: 0, x: -16 }}
               transition={{ duration: 0.22 }}
             >
-              {/* Show Folio thoughtfully alongside interactive questions (never over Scripture reading!) */}
               {currentStep.type !== 'scripture' && !checkedState && (
-                <div className="mb-4 flex items-center gap-3">
+                <div className="mb-5 flex items-center gap-3">
                   <FolioMascot mood="thinking" size="xs" />
-                  <span className="text-xs font-semibold text-[#173D2D]/65">
-                    {lesson.title}
-                  </span>
+                  <span className="text-xs font-medium text-muted-foreground">{lesson.title}</span>
                 </div>
               )}
 
@@ -733,15 +742,15 @@ export function LessonEngine({
         </AnimatePresence>
       </main>
 
-      {/* Bottom Sticky Action & Instant Feedback Drawer */}
+      {/* Bottom action and feedback drawer */}
       {!showIntro && (
         <div
           className={`fixed bottom-0 left-0 right-0 z-30 border-t transition-colors ${
             checkedState
               ? checkedState.correct
-                ? 'bg-[#E5F4EC] border-[#1E7F4F]/30'
-                : 'bg-[#FBEAEA] border-[#C63D3D]/30'
-              : 'bg-[#FCF9F2]/95 backdrop-blur-md border-[#173D2D]/12'
+                ? 'bg-emerald-50 border-emerald-200'
+                : 'bg-red-50 border-red-200'
+              : 'bg-ivory/95 backdrop-blur-md border-border'
           }`}
         >
           <div className="max-w-3xl mx-auto px-4 py-4 pb-safe flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -753,60 +762,57 @@ export function LessonEngine({
                 />
                 <div className="space-y-1 text-sm">
                   <p
-                    className={`font-display font-extrabold ${
-                      checkedState.correct ? 'text-[#1E7F4F]' : 'text-[#9E2A2A]'
+                    className={`font-display text-xl font-medium ${
+                      checkedState.correct ? 'text-emerald-800' : 'text-red-800'
                     }`}
                   >
-                    {checkedState.correct ? 'Spot on!' : 'Good try — here is the key:'}
+                    {checkedState.correct ? 'Spot on' : 'Good try. Here’s the key:'}
                   </p>
                   {!checkedState.correct && (
-                    <p className="font-bold text-[#173D2D]">
+                    <p className="font-semibold text-foreground">
                       Correct answer: {checkedState.correctSummary}
                     </p>
                   )}
-                  <p className="text-xs sm:text-sm text-[#252A26]/85 leading-relaxed">
+                  <p className="text-sm text-foreground/80 leading-relaxed">
                     {checkedState.explanation}{' '}
-                    <span className="font-bold text-[#173D2D]">({checkedState.reference})</span>
+                    <span className="font-semibold text-foreground">({checkedState.reference})</span>
                   </p>
                 </div>
               </div>
             ) : (
-              <div className="hidden sm:block text-xs font-semibold text-[#252A26]/65">
+              <div className="hidden sm:block text-sm text-muted-foreground">
                 {currentStep.type === 'scripture'
                   ? 'Read thoughtfully, then continue when ready.'
-                  : 'Select your answer to check.'}
+                  : 'Choose your answer, then check it.'}
               </div>
             )}
 
             {checkedState ? (
-              <button
-                type="button"
+              <Button
+                size="lg"
+                className="w-full sm:w-auto sm:min-w-[180px] shrink-0"
+                loading={submitting}
                 disabled={submitting}
                 onClick={() => {
                   playTapSound();
                   advanceStep(answers);
                 }}
-                className={`w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-2xl font-display font-extrabold text-base border-b-4 cursor-pointer transition-all shrink-0 whitespace-nowrap ${
-                  checkedState.correct
-                    ? 'bg-[#1E7F4F] hover:bg-[#196E44] border-[#125232] text-white'
-                    : 'bg-[#C63D3D] hover:bg-[#B23333] border-[#8A2323] text-white'
-                }`}
               >
                 {submitting
-                  ? 'Validating...'
+                  ? 'Saving…'
                   : stepIndex < lesson.steps.length - 1
                     ? 'Continue'
-                    : 'Finish Lesson'}
-              </button>
+                    : 'Finish lesson'}
+              </Button>
             ) : (
-              <button
-                type="button"
+              <Button
+                size="lg"
+                className="w-full sm:w-auto sm:min-w-[180px] shrink-0"
                 disabled={!canCheckCurrentStep}
                 onClick={handleCheckStep}
-                className="w-full sm:w-auto min-h-[48px] px-7 py-3 rounded-2xl bg-[#173D2D] hover:bg-[#235741] disabled:opacity-40 disabled:cursor-not-allowed text-[#F5F0E5] font-display font-extrabold text-base border-b-4 border-[#0F2B1F] cursor-pointer transition-all shrink-0 whitespace-nowrap"
               >
-                {currentStep.type === 'scripture' ? 'Continue' : 'Check Answer'}
-              </button>
+                {currentStep.type === 'scripture' ? 'Continue' : 'Check answer'}
+              </Button>
             )}
           </div>
         </div>
