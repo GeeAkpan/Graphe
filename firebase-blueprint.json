@@ -1,0 +1,391 @@
+{
+  "entities": {
+    "UserProgress": {
+      "title": "UserProgress",
+      "description": "Authenticated learner progress, XP, streaks, completed lessons, and preferences (no PII such as email).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "totalXp": {
+          "type": "integer"
+        },
+        "level": {
+          "type": "integer"
+        },
+        "currentStreak": {
+          "type": "integer"
+        },
+        "longestStreak": {
+          "type": "integer"
+        },
+        "lastActiveDate": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
+        },
+        "dailyGoalXp": {
+          "type": "integer"
+        },
+        "todayXp": {
+          "type": "integer"
+        },
+        "todayDate": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
+        },
+        "weeklyXp": {
+          "type": "integer"
+        },
+        "weeklyStartDate": {
+          "type": "string",
+          "maxLength": 20,
+          "pattern": "^(\\d{4}-\\d{2}-\\d{2})?$"
+        },
+        "activeJourneyId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "completedLessonIds": {
+          "type": "array"
+        },
+        "unlockedAchievementIds": {
+          "type": "array"
+        },
+        "claimedChallengeIds": {
+          "type": "array"
+        },
+        "dailyScriptureDates": {
+          "type": "array"
+        },
+        "bibleGoals": {
+          "type": "array"
+        },
+        "booksRead": {
+          "type": "array"
+        },
+        "studyAlarm": {
+          "type": "object",
+          "description": "Learner's chosen consistency plan and study alarm time."
+        },
+        "showOnLeaderboard": {
+          "type": "boolean"
+        },
+        "onboardingCompleted": {
+          "type": "boolean"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["learner", "admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "totalXp",
+        "level",
+        "currentStreak",
+        "longestStreak",
+        "lastActiveDate",
+        "dailyGoalXp",
+        "todayXp",
+        "todayDate",
+        "weeklyXp",
+        "weeklyStartDate",
+        "activeJourneyId",
+        "completedLessonIds",
+        "unlockedAchievementIds",
+        "claimedChallengeIds",
+        "dailyScriptureDates",
+        "showOnLeaderboard",
+        "onboardingCompleted",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivateProfile": {
+      "title": "UserPrivateProfile",
+      "description": "Isolated PII document storing learner email.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "RewardClaim": {
+      "title": "RewardClaim",
+      "description": "Write-once immutable reward ledger entry preventing duplicate XP claims for the same activity.",
+      "type": "object",
+      "properties": {
+        "claimId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "activityType": {
+          "type": "string",
+          "enum": ["lesson", "daily_scripture", "weekly_challenge", "achievement"]
+        },
+        "activityId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "xpAwarded": {
+          "type": "integer"
+        },
+        "accuracy": {
+          "type": "integer"
+        },
+        "receiptSignature": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "claimId",
+        "uid",
+        "activityType",
+        "activityId",
+        "xpAwarded",
+        "createdAt"
+      ]
+    },
+    "LeaderboardEntry": {
+      "title": "LeaderboardEntry",
+      "description": "Public opt-in leaderboard entry containing non-PII display metrics only.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "totalXp": {
+          "type": "integer"
+        },
+        "weeklyXp": {
+          "type": "integer"
+        },
+        "level": {
+          "type": "integer"
+        },
+        "currentStreak": {
+          "type": "integer"
+        },
+        "showOnLeaderboard": {
+          "type": "boolean"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "totalXp",
+        "weeklyXp",
+        "level",
+        "currentStreak",
+        "showOnLeaderboard",
+        "updatedAt"
+      ]
+    },
+    "AdminConfig": {
+      "title": "AdminConfig",
+      "description": "Admin-managed weekly challenge configuration and platform spotlight.",
+      "type": "object",
+      "properties": {
+        "featuredChallengeTitle": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "featuredChallengeTargetXp": {
+          "type": "integer"
+        },
+        "updatedBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["featuredChallengeTitle", "featuredChallengeTargetXp", "updatedBy", "updatedAt"]
+    },
+    "VerseAnnotation": {
+      "title": "VerseAnnotation",
+      "description": "Learner-saved Scripture verse highlight colors and bookmarks.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "versionId": {
+          "type": "string",
+          "enum": ["kjv", "web", "asv", "bbe"]
+        },
+        "bookId": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 10,
+          "pattern": "^[a-z0-9]+$"
+        },
+        "bookName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "chapter": {
+          "type": "integer"
+        },
+        "verse": {
+          "type": "integer"
+        },
+        "reference": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 1000
+        },
+        "highlightColor": {
+          "type": "string",
+          "enum": ["none", "gold", "sage", "sky", "rose", "lavender"]
+        },
+        "bookmarked": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "uid",
+        "versionId",
+        "bookId",
+        "bookName",
+        "chapter",
+        "verse",
+        "reference",
+        "text",
+        "highlightColor",
+        "bookmarked",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProgress" },
+      "description": "Owner-only learner progress document."
+    },
+    "/users/{userId}/private/profile": {
+      "schema": { "$ref": "#/entities/UserPrivateProfile" },
+      "description": "Isolated PII document for user email."
+    },
+    "/users/{userId}/rewardClaims/{claimId}": {
+      "schema": { "$ref": "#/entities/RewardClaim" },
+      "description": "Write-once immutable XP reward ledger preventing duplicate claims."
+    },
+    "/users/{userId}/verseAnnotations/{annotationId}": {
+      "schema": { "$ref": "#/entities/VerseAnnotation" },
+      "description": "Owner-only Scripture verse highlight colors and bookmarks."
+    },
+    "/leaderboard/{userId}": {
+      "schema": { "$ref": "#/entities/LeaderboardEntry" },
+      "description": "Public opt-in leaderboard entries (no PII)."
+    },
+    "/appConfig/{configId}": {
+      "schema": { "$ref": "#/entities/AdminConfig" },
+      "description": "Admin-managed weekly challenge settings."
+    }
+  }
+}

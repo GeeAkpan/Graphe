@@ -1,0 +1,86 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Montserrat", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Manrope", ui-sans-serif, system-ui, sans-serif;
+
+  --color-forest: #173D2D;
+  --color-forest-deep: #0F2B1F;
+  --color-forest-mid: #235741;
+  --color-ivory: #F5F0E5;
+  --color-parchment: #FCF9F2;
+  --color-gold: #C5A46D;
+  --color-gold-deep: #A68449;
+  --color-ink: #252A26;
+  --color-sage: #DCE5D9;
+  --color-sage-deep: #B9CBB4;
+  --color-leaf: #1E7F4F;
+  --color-flame: #D96B27;
+  --color-coral: #C63D3D;
+  --color-sapphire: #266473;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F5F0E5;
+    color: #252A26;
+    scroll-behavior: smooth;
+    -webkit-tap-highlight-color: transparent;
+    overscroll-behavior-y: contain;
+  }
+
+  body {
+    overflow-x: hidden;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  textarea {
+    touch-action: manipulation;
+  }
+
+  h1, h2, h3, h4, .font-display {
+    font-family: var(--font-display);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+.pt-safe {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+/* Responsive winding map offsets: gentle curves on narrow phones, full curve on >= 640px */
+.winding-node {
+  transform: translateX(calc(var(--node-offset, 0px) * 0.36));
+}
+
+@media (min-width: 640px) {
+  .winding-node {
+    transform: translateX(var(--node-offset, 0px));
+  }
+}
+
+/* Subtle scrollbar hiding for horizontal mobile tab scrollers */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}

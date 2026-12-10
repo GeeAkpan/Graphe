@@ -1,0 +1,309 @@
+import { BIBLE_BOOKS, getBibleBookById, type BibleBookInfo } from '../src/shared/bibleCanon.ts';
+import {
+  BIBLE_VERSIONS,
+  getBibleBundleForVersion,
+  type BibleChapterBundle,
+  type BibleVerse,
+  type BibleVersionBundle,
+  type BibleVersionId,
+} from '../src/shared/bibleVersions.ts';
+
+interface ScrollmapperVerse {
+  verse: number;
+  text: string;
+}
+
+interface ScrollmapperChapter {
+  chapter: number;
+  verses: ScrollmapperVerse[];
+}
+
+interface ScrollmapperBook {
+  name: string;
+  chapters: ScrollmapperChapter[];
+}
+
+interface ScrollmapperBible {
+  translation?: string;
+  books: ScrollmapperBook[];
+}
+
+interface TehShrikeNode {
+  type?: string;
+  chapterNumber?: number;
+  verseNumber?: number;
+  value?: string;
+}
+
+const SCROLLMAPPER_URLS: Partial<Record<BibleVersionId, string>> = {
+  kjv: 'https://cdn.jsdelivr.net/gh/scrollmapper/bible_databases@master/formats/json/KJV.json',
+  asv: 'https://cdn.jsdelivr.net/gh/scrollmapper/bible_databases@master/formats/json/ASV.json',
+  bbe: 'https://cdn.jsdelivr.net/gh/scrollmapper/bible_databases@master/formats/json/BBE.json',
+};
+
+// Cached parsed whole-Bible structures keyed by versionId -> bookId -> chapterNum -> BibleVerse[]
+const fullBibleCache = new Map<BibleVersionId, Map<string, Map<number, BibleVerse[]>>>();
+const webBookCache = new Map<string, Map<number, BibleVerse[]>>();
+const inflightFullPromises = new Map<BibleVersionId, Promise<Map<string, Map<number, BibleVerse[]>>>>();
+const inflightWebBookPromises = new Map<string, Promise<Map<number, BibleVerse[]>>>();
+
+function cleanVerseText(raw: string): string {
+  return raw.replace(/\s+/g, ' ').trim();
+}
+
+async function fetchScrollmapperBible(
+  versionId: 'kjv' | 'asv' | 'bbe',
+): Promise<Map<string, Map<number, BibleVerse[]>>> {
+  const cached = fullBibleCache.get(versionId);
+  if (cached) return cached;
+
+  const inflight = inflightFullPromises.get(versionId);
+  if (inflight) return inflight;
+
+  const promise = (async () => {
+    const url = SCROLLMAPPER_URLS[versionId];
+    if (!url) throw new Error(`Unsupported version: ${versionId}`);
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`Failed loading ${versionId.toUpperCase()} Bible (${res.status})`);
+    }
+    const payload = (await res.json()) as ScrollmapperBible;
+    const bookMap = new Map<string, Map<number, BibleVerse[]>>();
+
+    for (let i = 0; i < BIBLE_BOOKS.length; i++) {
+      const canonical = BIBLE_BOOKS[i];
+      const sourceBook = payload.books?.[i];
+      const chaptersMap = new Map<number, BibleVerse[]>();
+      if (sourceBook?.chapters) {
+        for (const ch of sourceBook.chapters) {
+          const verses: BibleVerse[] = (ch.verses || [])
+            .map((v) => ({
+              verse: Number(v.verse),
+              text: cleanVerseText(String(v.text || '')),
+            }))
+            .filter((v) => v.verse > 0 && v.text.length > 0);
+          chaptersMap.set(Number(ch.chapter), verses);
+        }
+      }
+      bookMap.set(canonical.id, chaptersMap);
+    }
+
+    fullBibleCache.set(versionId, bookMap);
+    return bookMap;
+  })();
+
+  inflightFullPromises.set(versionId, promise);
+  try {
+    return await promise;
+  } finally {
+    inflightFullPromises.delete(versionId);
+  }
+}
+
+async function fetchWebBook(book: BibleBookInfo): Promise<Map<number, BibleVerse[]>> {
+  const cached = webBookCache.get(book.id);
+  if (cached) return cached;
+
+  const inflight = inflightWebBookPromises.get(book.id);
+  if (inflight) return inflight;
+
+  const promise = (async () => {
+    const url = `https://cdn.jsdelivr.net/gh/TehShrike/world-english-bible@master/json/${book.webSlug}.json`;
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`Failed loading WEB ${book.name} (${res.status})`);
+    }
+    const nodes = (await res.json()) as TehShrikeNode[];
+    const chaptersMap = new Map<number, Map<number, string[]>>();
+
+    for (const node of nodes) {
+      if (
+        (node.type === 'paragraph text' || node.type === 'line text') &&
+        typeof node.chapterNumber === 'number' &&
+        typeof node.verseNumber === 'number' &&
+        typeof node.value === 'string'
+      ) {
+        let verseMap = chaptersMap.get(node.chapterNumber);
+        if (!verseMap) {
+          verseMap = new Map<number, string[]>();
+          chaptersMap.set(node.chapterNumber, verseMap);
+        }
+        const chunks = verseMap.get(node.verseNumber) ?? [];
+        chunks.push(node.value);
+        verseMap.set(node.verseNumber, chunks);
+      }
+    }
+
+    const finalChapters = new Map<number, BibleVerse[]>();
+    for (const [chNum, vMap] of chaptersMap.entries()) {
+      const verses: BibleVerse[] = [];
+      for (const [vNum, chunks] of vMap.entries()) {
+        const text = cleanVerseText(chunks.join(' '));
+        if (text) {
+          verses.push({ verse: vNum, text });
+        }
+      }
+      verses.sort((a, b) => a.verse - b.verse);
+      finalChapters.set(chNum, verses);
+    }
+
+    webBookCache.set(book.id, finalChapters);
+    return finalChapters;
+  })();
+
+  inflightWebBookPromises.set(book.id, promise);
+  try {
+    return await promise;
+  } finally {
+    inflightWebBookPromises.delete(book.id);
+  }
+}
+
+async function fetchFullWebBible(): Promise<Map<string, Map<number, BibleVerse[]>>> {
+  const cached = fullBibleCache.get('web');
+  if (cached) return cached;
+
+  const inflight = inflightFullPromises.get('web');
+  if (inflight) return inflight;
+
+  const promise = (async () => {
+    const bookMap = new Map<string, Map<number, BibleVerse[]>>();
+    const batchSize = 11;
+    for (let i = 0; i < BIBLE_BOOKS.length; i += batchSize) {
+      const batch = BIBLE_BOOKS.slice(i, i + batchSize);
+      const results = await Promise.all(
+        batch.map(async (b) => ({ id: b.id, chapters: await fetchWebBook(b) })),
+      );
+      for (const item of results) {
+        bookMap.set(item.id, item.chapters);
+      }
+    }
+    fullBibleCache.set('web', bookMap);
+    return bookMap;
+  })();
+
+  inflightFullPromises.set('web', promise);
+  try {
+    return await promise;
+  } finally {
+    inflightFullPromises.delete('web');
+  }
+}
+
+function getBundledFallbackChapter(
+  versionId: BibleVersionId,
+  bookId: string,
+  chapterNum: number,
+): BibleChapterBundle | null {
+  const bundle = getBibleBundleForVersion(versionId);
+  const id = `${bookId}-${chapterNum}`;
+  return bundle.chapters.find((c) => c.id === id) ?? null;
+}
+
+export async function getBibleChapterPayload(
+  versionId: BibleVersionId,
+  bookId: string,
+  chapterNum: number,
+): Promise<{
+  id: string;
+  bookId: string;
+  book: string;
+  chapter: number;
+  totalChapters: number;
+  versionId: BibleVersionId;
+  title: string;
+  verses: BibleVerse[];
+}> {
+  const book = getBibleBookById(bookId);
+  if (!book) {
+    throw new Error('Bible book not found.');
+  }
+  if (!Number.isInteger(chapterNum) || chapterNum < 1 || chapterNum > book.chapters) {
+    throw new Error(`Chapter must be between 1 and ${book.chapters} for ${book.name}.`);
+  }
+
+  try {
+    let verses: BibleVerse[] | undefined;
+    if (versionId === 'web') {
+      const chaptersMap = fullBibleCache.get('web')?.get(book.id) ?? (await fetchWebBook(book));
+      verses = chaptersMap.get(chapterNum);
+    } else {
+      const bookMap = await fetchScrollmapperBible(versionId);
+      verses = bookMap.get(book.id)?.get(chapterNum);
+    }
+
+    if (verses && verses.length > 0) {
+      const bundled = getBundledFallbackChapter(versionId, book.id, chapterNum);
+      return {
+        id: `${book.id}-${chapterNum}`,
+        bookId: book.id,
+        book: book.name,
+        chapter: chapterNum,
+        totalChapters: book.chapters,
+        versionId,
+        title: bundled?.title ?? `${book.name} Chapter ${chapterNum}`,
+        verses,
+      };
+    }
+  } catch (err) {
+    const fallback = getBundledFallbackChapter(versionId, book.id, chapterNum);
+    if (fallback) {
+      return {
+        ...fallback,
+        bookId: book.id,
+        totalChapters: book.chapters,
+        versionId,
+      };
+    }
+    throw err;
+  }
+
+  const fallback = getBundledFallbackChapter(versionId, book.id, chapterNum);
+  if (fallback) {
+    return {
+      ...fallback,
+      bookId: book.id,
+      totalChapters: book.chapters,
+      versionId,
+    };
+  }
+  throw new Error(`Chapter ${book.name} ${chapterNum} is currently unavailable.`);
+}
+
+export async function getFullBibleBundlePayload(
+  versionId: BibleVersionId,
+): Promise<BibleVersionBundle> {
+  const metadata = BIBLE_VERSIONS.find((v) => v.id === versionId) ?? BIBLE_VERSIONS[0];
+  try {
+    const bookMap =
+      versionId === 'web'
+        ? await fetchFullWebBible()
+        : await fetchScrollmapperBible(versionId);
+
+    const chapters: BibleChapterBundle[] = [];
+    for (const book of BIBLE_BOOKS) {
+      const chaptersMap = bookMap.get(book.id);
+      if (!chaptersMap) continue;
+      for (let ch = 1; ch <= book.chapters; ch++) {
+        const verses = chaptersMap.get(ch);
+        if (!verses || verses.length === 0) continue;
+        const bundled = getBundledFallbackChapter(versionId, book.id, ch);
+        chapters.push({
+          id: `${book.id}-${ch}`,
+          book: book.name,
+          chapter: ch,
+          title: bundled?.title ?? `${book.name} ${ch}`,
+          verses,
+        });
+      }
+    }
+
+    if (chapters.length > 0) {
+      return { metadata, chapters };
+    }
+  } catch (err) {
+    console.warn(`Falling back to bundled ${versionId} chapters:`, err);
+  }
+
+  return getBibleBundleForVersion(versionId);
+}
