@@ -49,6 +49,9 @@ import {
   type VerseAnnotation,
 } from '../../shared/verseAnnotations';
 import { playTapSound } from '../../utils/sound';
+import { Badge } from '@/components/wensity/badge';
+import { Button, buttonSurface, buttonVariants } from '@/components/wensity/button';
+import { Card } from '@/components/wensity/card';
 import {
   ModernBookIcon,
   ModernBookmarkIcon,
@@ -455,159 +458,131 @@ export function BibleLibraryView({
 
   return (
     <div className="space-y-5 sm:space-y-6 pb-10">
-      {/* Header + Workspace Switcher */}
+      {/* Header + workspace switcher */}
       <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
-        <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#173D2D]">
-            Holy Bible Reader
-          </h1>
-          <p className="text-sm text-[#252A26]/75 mt-1">
-            Read all 66 books ({TOTAL_CANONICAL_CHAPTERS.toLocaleString()} chapters). Tap or highlight any verse to add color, bookmark, or share as a banner.
+        <div className="space-y-1.5">
+          <h1 className="font-display text-3xl sm:text-5xl font-medium tracking-tight">Bible</h1>
+          <p className="text-sm sm:text-base text-muted-foreground max-w-xl">
+            All 66 books and {TOTAL_CANONICAL_CHAPTERS.toLocaleString()} chapters. Tap any verse to highlight, bookmark, or share it.
           </p>
         </div>
 
-        <div className="grid grid-cols-3 sm:inline-flex gap-1.5 p-1 rounded-2xl bg-[#FCF9F2] border border-[#173D2D]/15 w-full lg:w-auto">
-          <button
-            type="button"
-            onClick={() => {
-              playTapSound();
-              setWorkspaceTab('reader');
-            }}
-            className={`min-h-[42px] px-3 sm:px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors ${
-              workspaceTab === 'reader'
-                ? 'bg-[#173D2D] text-[#F5F0E5]'
-                : 'text-[#173D2D]/80 hover:bg-[#F5F0E5]'
-            }`}
-          >
-            <ModernBookIcon size={16} />
-            <span className="truncate">Read Bible</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              playTapSound();
-              setWorkspaceTab('saved');
-            }}
-            className={`min-h-[42px] px-3 sm:px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors tabular-nums ${
-              workspaceTab === 'saved'
-                ? 'bg-[#173D2D] text-[#F5F0E5]'
-                : 'text-[#173D2D]/80 hover:bg-[#F5F0E5]'
-            }`}
-          >
-            <ModernBookmarkIcon size={16} />
-            <span className="truncate">Saved ({totalSavedCount})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              playTapSound();
-              setWorkspaceTab('editions');
-            }}
-            className={`min-h-[42px] px-3 sm:px-4 rounded-xl text-xs font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition-colors tabular-nums ${
-              workspaceTab === 'editions'
-                ? 'bg-[#173D2D] text-[#F5F0E5]'
-                : 'text-[#173D2D]/80 hover:bg-[#F5F0E5]'
-            }`}
-          >
-            <ModernScrollIcon size={16} />
-            <span className="truncate">Versions (10)</span>
-          </button>
+        <div
+          role="tablist"
+          aria-label="Bible workspace"
+          className="grid grid-cols-3 sm:inline-flex gap-1 p-1 rounded-full bg-muted w-full lg:w-auto"
+        >
+          {(
+            [
+              { id: 'reader', label: 'Read', icon: <ModernBookIcon size={16} /> },
+              { id: 'saved', label: totalSavedCount > 0 ? `Saved ${totalSavedCount}` : 'Saved', icon: <ModernBookmarkIcon size={16} /> },
+              { id: 'editions', label: 'Versions', icon: <ModernScrollIcon size={16} /> },
+            ] as const
+          ).map((tab) => (
+            <button
+              key={tab.id}
+              type="button"
+              role="tab"
+              aria-selected={workspaceTab === tab.id}
+              onClick={() => {
+                playTapSound();
+                setWorkspaceTab(tab.id);
+              }}
+              className={`min-h-[40px] px-2.5 sm:px-4 rounded-full text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer transition-all tabular-nums ${
+                workspaceTab === tab.id
+                  ? 'bg-background text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              <span className="hidden sm:inline-flex">{tab.icon}</span>
+              <span className="truncate">{tab.label}</span>
+            </button>
+          ))}
         </div>
       </div>
 
       {statusMessage && (
-        <div className="rounded-2xl bg-[#E5F4EC] border border-[#1E7F4F]/25 px-4 py-3 text-xs font-bold text-[#173D2D] flex items-center justify-between gap-3">
+        <Card className="px-4 py-3 text-sm font-medium flex items-center justify-between gap-3">
           <span>{statusMessage}</span>
-          <button
-            type="button"
-            onClick={() => setStatusMessage(null)}
-            className="underline cursor-pointer shrink-0"
-          >
+          <Button size="sm" variant="ghost" onClick={() => setStatusMessage(null)}>
             Dismiss
-          </button>
-        </div>
+          </Button>
+        </Card>
       )}
 
-      {/* TAB 1: FULL 66-BOOK BIBLE READER */}
+      {/* TAB 1: reader */}
       {workspaceTab === 'reader' && (
-        <section className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/15 p-4 sm:p-7 shadow-sm space-y-5">
-          {/* Reader Top Controls: Book, Chapter, Translation, Reference Search */}
-          <div className="space-y-3 border-b border-[#173D2D]/10 pb-5">
+        <section className="space-y-5">
+          {/* Sticky reader toolbar */}
+          <div className="lg:sticky lg:top-16 z-20 lg:-mx-6 lg:px-6 lg:py-3 lg:bg-background/90 lg:backdrop-blur-md lg:border-b lg:border-border space-y-3">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-              {/* Book + Chapter Picker Trigger & Prev/Next */}
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="outline"
+                  size="md"
+                  className="font-display text-base"
+                  rightIcon={
+                    <ChevronDown
+                      className={`transition-transform ${bookPickerOpen ? 'rotate-180' : ''}`}
+                    />
+                  }
                   onClick={() => {
                     playTapSound();
                     setBookPickerOpen((prev) => !prev);
                   }}
-                  className="min-h-[44px] px-4 py-2 rounded-2xl bg-[#173D2D] hover:bg-[#235741] text-[#F5F0E5] font-display text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer transition-colors"
                 >
-                  <span>
-                    {activeBook.name} {selectedChapterNum}
-                  </span>
-                  <ChevronDown
-                    className={`w-4 h-4 text-[#C5A46D] transition-transform ${
-                      bookPickerOpen ? 'rotate-180' : ''
-                    }`}
-                  />
-                </button>
+                  {activeBook.name} {selectedChapterNum}
+                </Button>
 
-                <div className="inline-flex items-center gap-1">
-                  <button
-                    type="button"
-                    disabled={!prevTarget}
-                    onClick={() => {
-                      if (!prevTarget) return;
-                      playTapSound();
-                      setSelectedBookId(prevTarget.bookId);
-                      setSelectedChapterNum(prevTarget.chapter);
-                    }}
-                    aria-label="Previous chapter"
-                    className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F5F0E5] border border-[#173D2D]/18 hover:border-[#173D2D] disabled:opacity-35 flex items-center justify-center text-[#173D2D] cursor-pointer"
-                  >
-                    <ChevronLeft className="w-4 h-4" />
-                  </button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Previous chapter"
+                  disabled={!prevTarget}
+                  onClick={() => {
+                    if (!prevTarget) return;
+                    playTapSound();
+                    setSelectedBookId(prevTarget.bookId);
+                    setSelectedChapterNum(prevTarget.chapter);
+                  }}
+                >
+                  <ChevronLeft />
+                </Button>
 
-                  <select
-                    aria-label="Select chapter"
-                    value={selectedChapterNum}
-                    onChange={(e) => {
-                      playTapSound();
-                      setSelectedChapterNum(Number(e.target.value));
-                    }}
-                    className="min-h-[44px] rounded-xl bg-[#F5F0E5] border border-[#173D2D]/18 px-3 text-xs font-extrabold text-[#173D2D] tabular-nums"
-                  >
-                    {Array.from({ length: activeBook.chapters }, (_, i) => i + 1).map((ch) => (
-                      <option key={ch} value={ch}>
-                        Ch. {ch} / {activeBook.chapters}
-                      </option>
-                    ))}
-                  </select>
+                <select
+                  aria-label="Select chapter"
+                  value={selectedChapterNum}
+                  onChange={(e) => {
+                    playTapSound();
+                    setSelectedChapterNum(Number(e.target.value));
+                  }}
+                  className="h-9 rounded-[var(--primitive-radius-control)] bg-muted px-3 text-xs font-medium tabular-nums focus-visible:outline-2 focus-visible:outline-emerald-600"
+                >
+                  {Array.from({ length: activeBook.chapters }, (_, i) => i + 1).map((ch) => (
+                    <option key={ch} value={ch}>
+                      Chapter {ch} of {activeBook.chapters}
+                    </option>
+                  ))}
+                </select>
 
-                  <button
-                    type="button"
-                    disabled={!nextTarget}
-                    onClick={() => {
-                      if (!nextTarget) return;
-                      playTapSound();
-                      setSelectedBookId(nextTarget.bookId);
-                      setSelectedChapterNum(nextTarget.chapter);
-                    }}
-                    aria-label="Next chapter"
-                    className="min-w-[44px] min-h-[44px] rounded-xl bg-[#F5F0E5] border border-[#173D2D]/18 hover:border-[#173D2D] disabled:opacity-35 flex items-center justify-center text-[#173D2D] cursor-pointer"
-                  >
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                </div>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  aria-label="Next chapter"
+                  disabled={!nextTarget}
+                  onClick={() => {
+                    if (!nextTarget) return;
+                    playTapSound();
+                    setSelectedBookId(nextTarget.bookId);
+                    setSelectedChapterNum(nextTarget.chapter);
+                  }}
+                >
+                  <ChevronRight />
+                </Button>
               </div>
 
-              {/* All 10 Bible Versions Selector + Offline Save */}
-              <div className="flex flex-wrap items-center gap-2">
-                <div className="flex flex-wrap items-center gap-1 rounded-xl bg-[#F5F0E5] p-1 border border-[#173D2D]/15">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
+                <div className="flex items-center gap-1 overflow-x-auto no-scrollbar rounded-full bg-muted p-1 min-w-0 max-w-full">
                   {REQUESTED_FIRST_ORDER.map((code) => {
                     const active = selectedEditionCode === code;
                     return (
@@ -615,10 +590,10 @@ export function BibleLibraryView({
                         key={code}
                         type="button"
                         onClick={() => handleSelectEditionCode(code)}
-                        className={`min-h-[36px] px-2.5 rounded-lg font-display text-xs font-extrabold cursor-pointer transition-colors ${
+                        className={`h-8 px-3 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
                           active
-                            ? 'bg-[#173D2D] text-[#C5A46D]'
-                            : 'text-[#173D2D]/75 hover:text-[#173D2D] hover:bg-[#FCF9F2]'
+                            ? 'bg-emerald-700 text-white'
+                            : 'text-muted-foreground hover:text-foreground hover:bg-background'
                         }`}
                       >
                         {code}
@@ -627,215 +602,186 @@ export function BibleLibraryView({
                   })}
                 </div>
 
-                {!selectedLicensedMeta && (
-                  !offlineMap[activeVersion] ? (
-                    <button
-                      type="button"
-                      disabled={downloadingId === activeVersion}
+                {!selectedLicensedMeta &&
+                  (!offlineMap[activeVersion] ? (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="shrink-0"
+                      loading={downloadingId === activeVersion}
+                      leftIcon={<Download />}
                       onClick={() => handleDownloadOffline(activeVersion)}
-                      className="min-h-[42px] px-3 rounded-xl bg-[#C5A46D]/30 hover:bg-[#C5A46D]/45 border border-[#C5A46D] text-xs font-extrabold text-[#173D2D] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
-                      <Download className="w-3.5 h-3.5" />
-                      <span>
-                        {downloadingId === activeVersion
-                          ? 'Saving...'
-                          : `Save ${activeVersionMeta.code} Offline`}
-                      </span>
-                    </button>
+                      {downloadingId === activeVersion ? 'Saving…' : 'Save offline'}
+                    </Button>
                   ) : (
-                    <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1E7F4F] px-2 py-2">
+                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 shrink-0">
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>{activeVersionMeta.code} Offline</span>
+                      Offline
                     </span>
-                  )
-                )}
+                  ))}
               </div>
             </div>
-
-            {/* Jump-to-Reference + Side-by-Side Compare */}
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-2.5 pt-1">
-              <form onSubmit={handleJumpReference} className="flex items-center gap-2 flex-1 max-w-md">
-                <div className="relative flex-1">
-                  <Search className="w-4 h-4 text-[#173D2D]/45 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                  <input
-                    type="text"
-                    value={referenceInput}
-                    onChange={(e) => {
-                      setReferenceInput(e.target.value);
-                      if (referenceError) setReferenceError(null);
-                    }}
-                    placeholder="Jump to verse (e.g. Psalm 91, John 3:16, Rom 8)"
-                    className="w-full min-h-[42px] pl-9 pr-3 rounded-xl bg-[#F5F0E5] border border-[#173D2D]/18 text-xs font-semibold text-[#252A26] placeholder:text-[#252A26]/50"
-                  />
-                </div>
-                <button
-                  type="submit"
-                  className="min-h-[42px] px-4 rounded-xl bg-[#173D2D] text-[#F5F0E5] text-xs font-bold cursor-pointer shrink-0"
-                >
-                  Go
-                </button>
-              </form>
-
-              <label className="text-xs font-bold text-[#173D2D] flex items-center gap-2">
-                <span className="shrink-0">Compare:</span>
-                <select
-                  value={compareVersion ?? ''}
-                  onChange={(e) => {
-                    const val = e.target.value as BibleVersionId | '';
-                    setCompareVersion(val ? val : null);
-                  }}
-                  className="min-h-[42px] rounded-xl bg-[#F5F0E5] border border-[#173D2D]/18 px-3 text-xs font-bold text-[#173D2D]"
-                >
-                  <option value="">Single Column</option>
-                  {BIBLE_VERSIONS.filter((v) => v.id !== activeVersion).map((v) => (
-                    <option key={v.id} value={v.id}>
-                      {v.code} — {v.name}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-
-            {referenceError && (
-              <p className="text-xs font-semibold text-[#C63D3D]">{referenceError}</p>
-            )}
           </div>
 
-          {/* Expandable 66-Book Navigator Drawer */}
+          {/* Jump to reference + compare */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+            <form onSubmit={handleJumpReference} className="flex items-center gap-2 flex-1 max-w-md">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-muted-foreground absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  value={referenceInput}
+                  onChange={(e) => {
+                    setReferenceInput(e.target.value);
+                    if (referenceError) setReferenceError(null);
+                  }}
+                  placeholder="Jump to a verse: John 3:16, Psalm 91"
+                  className="w-full h-10 pl-10 pr-3 rounded-full bg-muted text-sm placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-emerald-600"
+                />
+              </div>
+              <Button type="submit" size="md">
+                Go
+              </Button>
+            </form>
+
+            <label className="text-xs font-medium text-muted-foreground flex items-center gap-2">
+              <span className="shrink-0">Compare with</span>
+              <select
+                value={compareVersion ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value as BibleVersionId | '';
+                  setCompareVersion(val ? val : null);
+                }}
+                className="h-9 rounded-[var(--primitive-radius-control)] bg-muted px-3 text-xs font-medium text-foreground focus-visible:outline-2 focus-visible:outline-emerald-600"
+              >
+                <option value="">Single column</option>
+                {BIBLE_VERSIONS.filter((v) => v.id !== activeVersion).map((v) => (
+                  <option key={v.id} value={v.id}>
+                    {v.code} — {v.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          {referenceError && <p className="text-sm font-medium text-red-700">{referenceError}</p>}
+
+          {/* Book navigator */}
           {bookPickerOpen && (
             <motion.div
               initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
-              className="rounded-2xl bg-[#F5F0E5] border-2 border-[#173D2D]/18 p-4 space-y-4"
             >
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-                <div className="flex items-center gap-1.5">
-                  {(['ALL', 'OT', 'NT'] as const).map((t) => (
-                    <button
-                      key={t}
-                      type="button"
-                      onClick={() => {
-                        playTapSound();
-                        setBookFilterTestament(t);
-                      }}
-                      className={`min-h-[38px] px-3 rounded-xl text-xs font-extrabold cursor-pointer ${
-                        bookFilterTestament === t
-                          ? 'bg-[#173D2D] text-[#F5F0E5]'
-                          : 'bg-[#FCF9F2] text-[#173D2D] border border-[#173D2D]/15'
-                      }`}
-                    >
-                      {t === 'ALL'
-                        ? 'All 66 Books'
-                        : t === 'OT'
-                          ? 'Old Testament (39)'
-                          : 'New Testament (27)'}
-                    </button>
-                  ))}
-                </div>
-
-                <div className="flex items-center gap-2">
-                  <input
-                    type="text"
-                    value={bookSearchQuery}
-                    onChange={(e) => setBookSearchQuery(e.target.value)}
-                    placeholder="Filter book name..."
-                    className="min-h-[38px] px-3 rounded-xl bg-[#FCF9F2] border border-[#173D2D]/18 text-xs text-[#252A26] w-full sm:w-48"
-                  />
-                  <button
-                    type="button"
-                    onClick={() => setBookPickerOpen(false)}
-                    aria-label="Close book picker"
-                    className="min-w-[38px] min-h-[38px] rounded-xl bg-[#FCF9F2] border border-[#173D2D]/15 flex items-center justify-center text-[#173D2D] cursor-pointer"
-                  >
-                    <X className="w-4 h-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-1.5 max-h-64 overflow-y-auto pr-1">
-                {filteredBooks.map((book) => {
-                  const isCurrent = book.id === activeBook.id;
-                  return (
-                    <button
-                      key={book.id}
-                      type="button"
-                      onClick={() => {
-                        playTapSound();
-                        setSelectedBookId(book.id);
-                        setSelectedChapterNum(1);
-                        setBookPickerOpen(false);
-                        setBookSearchQuery('');
-                      }}
-                      className={`min-h-[42px] px-2.5 py-1.5 rounded-xl text-left border transition-colors cursor-pointer ${
-                        isCurrent
-                          ? 'bg-[#173D2D] border-[#173D2D] text-[#F5F0E5]'
-                          : 'bg-[#FCF9F2] border-[#173D2D]/12 hover:border-[#173D2D]/45 text-[#173D2D]'
-                      }`}
-                    >
-                      <div className="text-xs font-extrabold truncate">{book.name}</div>
-                      <div
-                        className={`text-[10px] tabular-nums ${
-                          isCurrent ? 'text-[#C5A46D]' : 'text-[#252A26]/55'
+              <Card className="p-4 sm:p-5 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-1 p-1 rounded-full bg-muted self-start">
+                    {(['ALL', 'OT', 'NT'] as const).map((t) => (
+                      <button
+                        key={t}
+                        type="button"
+                        onClick={() => {
+                          playTapSound();
+                          setBookFilterTestament(t);
+                        }}
+                        className={`h-8 px-3.5 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                          bookFilterTestament === t
+                            ? 'bg-background text-foreground shadow-sm'
+                            : 'text-muted-foreground hover:text-foreground'
                         }`}
                       >
-                        {book.chapters} ch
-                      </div>
-                    </button>
-                  );
-                })}
-              </div>
+                        {t === 'ALL' ? 'All 66' : t === 'OT' ? 'Old Testament' : 'New Testament'}
+                      </button>
+                    ))}
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={bookSearchQuery}
+                      onChange={(e) => setBookSearchQuery(e.target.value)}
+                      placeholder="Filter books"
+                      className="h-9 px-3.5 rounded-full bg-muted text-sm w-full sm:w-52 placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-emerald-600"
+                    />
+                    <Button
+                      size="icon"
+                      variant="ghost"
+                      aria-label="Close book picker"
+                      onClick={() => setBookPickerOpen(false)}
+                    >
+                      <X />
+                    </Button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 max-h-72 overflow-y-auto pr-1">
+                  {filteredBooks.map((book) => {
+                    const isCurrent = book.id === activeBook.id;
+                    return (
+                      <button
+                        key={book.id}
+                        type="button"
+                        onClick={() => {
+                          playTapSound();
+                          setSelectedBookId(book.id);
+                          setSelectedChapterNum(1);
+                          setBookPickerOpen(false);
+                          setBookSearchQuery('');
+                        }}
+                        className={`min-h-[48px] px-3 py-2 rounded-2xl text-left transition-colors cursor-pointer ${
+                          isCurrent
+                            ? 'bg-emerald-700 text-white'
+                            : 'bg-muted hover:bg-muted/60 text-foreground'
+                        }`}
+                      >
+                        <div className="text-sm font-medium truncate">{book.name}</div>
+                        <div
+                          className={`text-[11px] tabular-nums ${
+                            isCurrent ? 'text-white/75' : 'text-muted-foreground'
+                          }`}
+                        >
+                          {book.chapters} chapters
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </Card>
             </motion.div>
           )}
 
-          {/* Reading Hint Banner */}
-          <div className="rounded-2xl bg-[#F5F0E5]/85 border border-[#C5A46D]/35 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
-            <span className="inline-flex items-center gap-2 font-semibold text-[#173D2D]">
-              <ModernHighlightIcon size={18} />
-              <span>
-                Tap or highlight any verse below to <strong>add color</strong>, <strong>bookmark</strong>, or <strong>share via banner</strong>.
-              </span>
-            </span>
-            {!isSignedIn && (
-              <button
-                type="button"
-                onClick={onSignIn}
-                className="font-extrabold text-[#173D2D] underline cursor-pointer"
-              >
-                Sign in to sync highlights across devices
-              </button>
-            )}
-          </div>
-
-          {/* Selected Publisher Edition Quick Reader Card (for NKJV, AMP, NLT, MESSAGE, ESV, TPT) */}
+          {/* Licensed edition card */}
           {selectedLicensedMeta && (
-            <div className="rounded-2xl bg-[#173D2D] text-[#F5F0E5] p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-[#C5A46D]/50">
-              <div className="space-y-1">
+            <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="space-y-1.5">
                 <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded-lg bg-[#C5A46D] text-[#173D2D] font-display text-xs font-extrabold">
+                  <Badge variant="brand" size="sm" radius="pill">
                     {selectedLicensedMeta.code}
-                  </span>
-                  <span className="text-xs font-semibold text-[#DCE5D9]">
+                  </Badge>
+                  <span className="text-xs font-medium text-muted-foreground">
                     {selectedLicensedMeta.name} · {selectedLicensedMeta.publisher}
                   </span>
                 </div>
-                <p className="text-xs text-[#F5F0E5]/85 leading-relaxed max-w-xl">
-                  Read {activeBook.name} {selectedChapterNum} in {selectedLicensedMeta.code} online via publisher-authorized BibleGateway, or create a {selectedLicensedMeta.code} verse banner. Companion public-domain text ({activeVersionMeta.code}) appears below for highlighting and bookmarking.
+                <p className="text-sm text-muted-foreground leading-relaxed max-w-xl">
+                  Read {activeBook.name} {selectedChapterNum} in {selectedLicensedMeta.code} through the publisher-authorized BibleGateway, or make a {selectedLicensedMeta.code} verse banner. The companion {activeVersionMeta.code} text below supports highlighting and bookmarks.
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
                 <a
+                  data-surface={buttonSurface.default}
                   href={`https://www.biblegateway.com/passage/?search=${encodeURIComponent(`${activeBook.name} ${selectedChapterNum}`)}&version=${selectedLicensedMeta.gatewayCode}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="min-h-[42px] px-4 rounded-xl bg-[#C5A46D] hover:bg-[#D2B37E] text-[#173D2D] text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors"
+                  className={buttonVariants({ variant: 'default', size: 'md' })}
                 >
                   <span>
-                    Read {activeBook.shortName} {selectedChapterNum} ({selectedLicensedMeta.code})
+                    Read {activeBook.shortName} {selectedChapterNum}
                   </span>
-                  <ExternalLink className="w-3.5 h-3.5" />
+                  <ExternalLink />
                 </a>
-                <button
-                  type="button"
+                <Button
+                  variant="outline"
+                  leftIcon={<ModernShareIcon size={14} />}
                   onClick={() => {
                     playTapSound();
                     onOpenVerseBanner({
@@ -844,344 +790,321 @@ export function BibleLibraryView({
                       versionCode: selectedLicensedMeta.code,
                     });
                   }}
-                  className="min-h-[42px] px-3.5 rounded-xl bg-[#FCF9F2]/12 hover:bg-[#FCF9F2]/20 border border-[#C5A46D]/45 text-[#F5F0E5] text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                 >
-                  <ModernShareIcon size={14} />
-                  <span>{selectedLicensedMeta.code} Banner</span>
-                </button>
+                  {selectedLicensedMeta.code} banner
+                </Button>
               </div>
-            </div>
+            </Card>
           )}
 
-          {/* Chapter Heading */}
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-[#A68449]">
-                {selectedLicensedMeta
-                  ? `Companion Text: ${activeVersionMeta.name} (${activeVersionMeta.code})`
-                  : `${activeVersionMeta.name} (${activeVersionMeta.code})`}{' '}
-                · {activeBook.category}
-              </p>
-              <h2 className="font-display text-xl sm:text-2xl font-extrabold text-[#173D2D]">
-                {activeBook.name} {selectedChapterNum}
-              </h2>
-            </div>
-            {chapterData && (
-              <span className="text-xs font-semibold text-[#252A26]/60 tabular-nums">
-                {chapterData.verses.length} verses
-              </span>
-            )}
-          </div>
-
-          {/* Verse Reader Area */}
-          {loadingChapter ? (
-            <div className="space-y-3 py-6">
-              {[1, 2, 3, 4, 5, 6].map((n) => (
-                <div
-                  key={n}
-                  className="h-10 rounded-xl bg-[#F5F0E5] animate-pulse"
-                />
-              ))}
-            </div>
-          ) : chapterError ? (
-            <div className="rounded-2xl bg-[#FCEEE4] border border-[#D96B27]/30 p-5 space-y-3">
-              <p className="text-sm font-bold text-[#9E4714]">{chapterError}</p>
-              <button
-                type="button"
-                onClick={() => {
-                  setSelectedChapterNum((c) => c);
-                  handleDownloadOffline(activeVersion);
-                }}
-                className="min-h-[42px] px-4 rounded-xl bg-[#173D2D] text-[#F5F0E5] text-xs font-bold cursor-pointer"
-              >
-                Download {activeVersionMeta.code} Full Bible Offline
-              </button>
-            </div>
-          ) : chapterData ? (
-            <div
-              ref={passageContainerRef}
-              onMouseUp={handlePassagePointerRelease}
-              onTouchEnd={handlePassagePointerRelease}
-              className={`grid gap-6 ${
-                compareChapterData ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1 max-w-3xl'
+          {/* Reading page */}
+          <div className="rounded-[2rem] bg-surface border border-border px-4 sm:px-10 py-8 sm:py-12 shadow-[0_1px_0_rgba(0,0,0,0.02),0_20px_50px_-35px_rgba(23,61,45,0.35)]">
+            <header
+              className={`text-center space-y-2 mb-8 sm:mb-10 ${
+                compareChapterData ? '' : 'max-w-2xl mx-auto'
               }`}
             >
-              {/* Primary Translation Column */}
-              <div className="space-y-2.5">
-                {compareChapterData && compareVersionMeta && (
-                  <div className="text-xs font-extrabold text-[#173D2D] uppercase tracking-wider pb-1">
-                    {activeVersionMeta.code} — {activeVersionMeta.name}
-                  </div>
-                )}
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-deep">
+                {selectedLicensedMeta
+                  ? `Companion text · ${activeVersionMeta.name}`
+                  : activeVersionMeta.name}{' '}
+                · {activeBook.category}
+              </p>
+              <h2 className="font-display text-4xl sm:text-6xl font-medium tracking-tight text-balance leading-[1.05]">
+                {activeBook.name} <span className="text-emerald-700">{selectedChapterNum}</span>
+              </h2>
+              {chapterData && (
+                <p className="text-sm text-muted-foreground tabular-nums">
+                  {chapterData.verses.length} verses
+                </p>
+              )}
+            </header>
 
-                {chapterData.verses.map((v) => {
-                  const annotationId = buildVerseAnnotationId(
-                    activeVersion,
-                    activeBook.id,
-                    selectedChapterNum,
-                    v.verse,
-                  );
-                  const annotation = verseAnnotations[annotationId];
-                  const highlightStyle = annotation
-                    ? getHighlightStyle(annotation.highlightColor)
-                    : null;
-                  const isBookmarked = Boolean(annotation?.bookmarked);
-                  const isSelected = selectedVerseNum === v.verse;
+            {loadingChapter ? (
+              <div className="space-y-4 py-4 max-w-2xl mx-auto">
+                {[1, 2, 3, 4, 5, 6].map((n) => (
+                  <div key={n} className="h-12 rounded-2xl bg-muted animate-pulse" />
+                ))}
+              </div>
+            ) : chapterError ? (
+              <Card className="p-5 space-y-3 max-w-2xl mx-auto">
+                <p className="text-sm font-medium text-red-800">{chapterError}</p>
+                <Button
+                  onClick={() => {
+                    setSelectedChapterNum((c) => c);
+                    handleDownloadOffline(activeVersion);
+                  }}
+                >
+                  Download {activeVersionMeta.code} for offline
+                </Button>
+              </Card>
+            ) : chapterData ? (
+              <div
+                ref={passageContainerRef}
+                onMouseUp={handlePassagePointerRelease}
+                onTouchEnd={handlePassagePointerRelease}
+                className={`grid gap-8 ${
+                  compareChapterData ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1 max-w-2xl mx-auto'
+                }`}
+              >
+                {/* Primary translation */}
+                <div className="space-y-1">
+                  {compareChapterData && compareVersionMeta && (
+                    <div className="text-xs font-semibold text-emerald-800 uppercase tracking-wider pb-2">
+                      {activeVersionMeta.code} — {activeVersionMeta.name}
+                    </div>
+                  )}
 
-                  return (
-                    <div
-                      key={v.verse}
-                      id={`bible-verse-${v.verse}`}
-                      data-verse-number={v.verse}
-                      className={`rounded-2xl border transition-all ${
-                        highlightStyle
-                          ? `${highlightStyle.surfaceClass} ${highlightStyle.borderClass}`
-                          : isSelected
-                            ? 'bg-[#F5F0E5] border-[#C5A46D]'
-                            : 'bg-transparent border-transparent hover:bg-[#F5F0E5]/70'
-                      } ${isSelected ? 'ring-2 ring-[#173D2D]/20' : ''}`}
-                    >
-                      {/* Clickable Verse Row */}
+                  {chapterData.verses.map((v) => {
+                    const annotationId = buildVerseAnnotationId(
+                      activeVersion,
+                      activeBook.id,
+                      selectedChapterNum,
+                      v.verse,
+                    );
+                    const annotation = verseAnnotations[annotationId];
+                    const highlightStyle = annotation
+                      ? getHighlightStyle(annotation.highlightColor)
+                      : null;
+                    const isBookmarked = Boolean(annotation?.bookmarked);
+                    const isSelected = selectedVerseNum === v.verse;
+
+                    return (
                       <div
-                        role="button"
-                        tabIndex={0}
-                        onClick={() => {
-                          const sel = typeof window !== 'undefined' ? window.getSelection() : null;
-                          if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
-                            setSelectedVerseNum(v.verse);
-                            return;
-                          }
-                          playTapSound();
-                          setSelectedVerseNum((prev) => (prev === v.verse ? null : v.verse));
-                        }}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter' || e.key === ' ') {
-                            e.preventDefault();
-                            setSelectedVerseNum((prev) => (prev === v.verse ? null : v.verse));
-                          }
-                        }}
-                        className="px-3 py-2.5 flex items-start justify-between gap-2.5 cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-[#173D2D]"
+                        key={v.verse}
+                        id={`bible-verse-${v.verse}`}
+                        data-verse-number={v.verse}
+                        className={`rounded-2xl border transition-colors ${
+                          highlightStyle
+                            ? `${highlightStyle.surfaceClass} ${highlightStyle.borderClass}`
+                            : isSelected
+                              ? 'bg-muted/80 border-transparent'
+                              : 'bg-transparent border-transparent hover:bg-muted/50'
+                        } ${isSelected ? 'ring-1 ring-emerald-700/30' : ''}`}
                       >
-                        <p className="text-[16px] sm:text-[17px] leading-relaxed text-[#252A26] select-text">
-                          <sup className="font-display font-extrabold text-xs text-[#A68449] mr-2 tabular-nums">
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => {
+                            const sel = typeof window !== 'undefined' ? window.getSelection() : null;
+                            if (sel && !sel.isCollapsed && sel.toString().trim().length > 0) {
+                              setSelectedVerseNum(v.verse);
+                              return;
+                            }
+                            playTapSound();
+                            setSelectedVerseNum((prev) => (prev === v.verse ? null : v.verse));
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              setSelectedVerseNum((prev) => (prev === v.verse ? null : v.verse));
+                            }
+                          }}
+                          className="px-3 py-2 flex items-start justify-between gap-2.5 cursor-pointer rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600"
+                        >
+                          <p className="font-display text-[19px] sm:text-[21px] leading-[1.8] text-foreground select-text">
+                            <sup className="font-sans text-[11px] font-semibold text-gold-deep mr-2 tabular-nums">
+                              {v.verse}
+                            </sup>
+                            {v.text}
+                          </p>
+
+                          {isBookmarked && (
+                            <span title="Bookmarked verse" className="shrink-0 mt-2" aria-label="Bookmarked">
+                              <Bookmark className="w-4 h-4 fill-gold text-gold-deep" />
+                            </span>
+                          )}
+                        </div>
+
+                        {isSelected && (
+                          <div className="px-3 pb-3 pt-2 border-t border-border flex flex-col gap-3">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="text-xs font-medium text-muted-foreground mr-1">
+                                Highlight
+                              </span>
+                              {HIGHLIGHT_COLOR_OPTIONS.map((opt) => {
+                                const activeColor = annotation?.highlightColor === opt.id;
+                                return (
+                                  <button
+                                    key={opt.id}
+                                    type="button"
+                                    onClick={() => handleApplyHighlightColor(v.verse, v.text, opt.id)}
+                                    aria-label={`Highlight ${opt.label}`}
+                                    title={opt.label}
+                                    className={`w-9 h-9 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform ${
+                                      activeColor
+                                        ? 'border-emerald-700 scale-110 shadow-sm'
+                                        : 'border-black/10 hover:scale-105'
+                                    }`}
+                                    style={{ backgroundColor: opt.swatchHex }}
+                                  >
+                                    {activeColor && <Check className="w-4 h-4 text-emerald-900" />}
+                                  </button>
+                                );
+                              })}
+
+                              {annotation && annotation.highlightColor !== 'none' && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  leftIcon={<Eraser />}
+                                  onClick={() => handleApplyHighlightColor(v.verse, v.text, 'none')}
+                                >
+                                  Clear
+                                </Button>
+                              )}
+                            </div>
+
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                size="sm"
+                                variant={isBookmarked ? 'default' : 'outline'}
+                                leftIcon={<Bookmark className={isBookmarked ? 'fill-current' : ''} />}
+                                onClick={() => handleToggleBookmark(v.verse, v.text)}
+                              >
+                                {isBookmarked ? 'Bookmarked' : 'Bookmark'}
+                              </Button>
+
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                leftIcon={<ModernShareIcon size={15} />}
+                                onClick={() => {
+                                  playTapSound();
+                                  onOpenVerseBanner({
+                                    text: v.text,
+                                    reference: `${activeBook.name} ${selectedChapterNum}:${v.verse}`,
+                                    versionCode: activeVersionMeta.code,
+                                  });
+                                }}
+                              >
+                                Share
+                              </Button>
+
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                leftIcon={copiedVerseNum === v.verse ? <Check /> : <Copy />}
+                                onClick={() => handleCopyVerse(v.verse, v.text)}
+                              >
+                                {copiedVerseNum === v.verse ? 'Copied' : 'Copy'}
+                              </Button>
+
+                              <Button
+                                size="icon"
+                                variant="ghost"
+                                className="ml-auto"
+                                aria-label="Close verse actions"
+                                onClick={() => setSelectedVerseNum(null)}
+                              >
+                                <X />
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })}
+                </div>
+
+                {/* Parallel compare column */}
+                {compareChapterData && compareVersionMeta && (
+                  <div className="space-y-1 border-t border-border pt-6 lg:border-t-0 lg:pt-0 lg:border-l lg:pl-8">
+                    <div className="text-xs font-semibold text-sapphire uppercase tracking-wider pb-2">
+                      {compareVersionMeta.code} — {compareVersionMeta.name}
+                    </div>
+                    <div className="space-y-1">
+                      {compareChapterData.verses.map((v) => (
+                        <p
+                          key={v.verse}
+                          className="font-display text-[19px] sm:text-[21px] leading-[1.8] text-foreground px-3 py-2"
+                        >
+                          <sup className="font-sans text-[11px] font-semibold text-sapphire mr-2 tabular-nums">
                             {v.verse}
                           </sup>
                           {v.text}
                         </p>
-
-                        {isBookmarked && (
-                          <span
-                            title="Bookmarked verse"
-                            className="shrink-0 mt-1 text-[#D96B27]"
-                            aria-label="Bookmarked"
-                          >
-                            <Bookmark className="w-4 h-4 fill-[#C5A46D] text-[#173D2D]" />
-                          </span>
-                        )}
-                      </div>
-
-                      {/* Highlight Action Bar (appears when verse is tapped or highlighted) */}
-                      {isSelected && (
-                        <div className="px-3 pb-3 pt-1.5 border-t border-[#173D2D]/12 flex flex-col gap-2.5">
-                          {/* Color Swatch Strip */}
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#173D2D]/70 mr-1">
-                              Highlight Color:
-                            </span>
-                            {HIGHLIGHT_COLOR_OPTIONS.map((opt) => {
-                              const activeColor = annotation?.highlightColor === opt.id;
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  onClick={() =>
-                                    handleApplyHighlightColor(v.verse, v.text, opt.id)
-                                  }
-                                  aria-label={`Highlight ${opt.label}`}
-                                  title={opt.label}
-                                  className={`w-9 h-9 rounded-full border-2 flex items-center justify-center cursor-pointer transition-transform ${
-                                    activeColor
-                                      ? 'border-[#173D2D] scale-110 shadow-sm'
-                                      : 'border-black/15 hover:scale-105'
-                                  }`}
-                                  style={{ backgroundColor: opt.swatchHex }}
-                                >
-                                  {activeColor && <Check className="w-4 h-4 text-[#173D2D]" />}
-                                </button>
-                              );
-                            })}
-
-                            {annotation && annotation.highlightColor !== 'none' && (
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleApplyHighlightColor(v.verse, v.text, 'none')
-                                }
-                                title="Clear highlight color"
-                                className="min-h-[36px] px-2.5 rounded-xl bg-[#FCF9F2] border border-[#173D2D]/20 text-[11px] font-bold text-[#252A26] inline-flex items-center gap-1 cursor-pointer hover:border-[#C63D3D]"
-                              >
-                                <Eraser className="w-3.5 h-3.5" />
-                                <span>Clear</span>
-                              </button>
-                            )}
-                          </div>
-
-                          {/* Bookmark + Share Banner + Copy Actions */}
-                          <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => handleToggleBookmark(v.verse, v.text)}
-                              className={`min-h-[42px] px-3.5 rounded-xl text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors border ${
-                                isBookmarked
-                                  ? 'bg-[#173D2D] border-[#173D2D] text-[#F5F0E5]'
-                                  : 'bg-[#FCF9F2] border-[#173D2D]/20 hover:border-[#173D2D] text-[#173D2D]'
-                              }`}
-                            >
-                              <Bookmark
-                                className={`w-4 h-4 ${
-                                  isBookmarked ? 'fill-[#C5A46D] text-[#C5A46D]' : ''
-                                }`}
-                              />
-                              <span>{isBookmarked ? 'Bookmarked' : 'Bookmark'}</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                playTapSound();
-                                onOpenVerseBanner({
-                                  text: v.text,
-                                  reference: `${activeBook.name} ${selectedChapterNum}:${v.verse}`,
-                                  versionCode: activeVersionMeta.code,
-                                });
-                              }}
-                              className="min-h-[42px] px-3.5 rounded-xl bg-[#C5A46D] hover:bg-[#D2B37E] text-[#173D2D] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer transition-colors"
-                            >
-                              <ModernShareIcon size={15} />
-                              <span>Share via Banner</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => handleCopyVerse(v.verse, v.text)}
-                              className="min-h-[42px] px-3 rounded-xl bg-[#FCF9F2] border border-[#173D2D]/20 hover:border-[#173D2D] text-xs font-bold text-[#173D2D] inline-flex items-center gap-1.5 cursor-pointer"
-                            >
-                              {copiedVerseNum === v.verse ? (
-                                <>
-                                  <Check className="w-3.5 h-3.5 text-[#1E7F4F]" />
-                                  <span>Copied</span>
-                                </>
-                              ) : (
-                                <>
-                                  <Copy className="w-3.5 h-3.5" />
-                                  <span>Copy</span>
-                                </>
-                              )}
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => setSelectedVerseNum(null)}
-                              aria-label="Close verse actions"
-                              className="min-h-[42px] min-w-[42px] ml-auto rounded-xl bg-[#FCF9F2] border border-[#173D2D]/15 text-[#252A26]/70 hover:text-[#173D2D] flex items-center justify-center cursor-pointer"
-                            >
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </div>
-                      )}
+                      ))}
                     </div>
-                  );
-                })}
+                  </div>
+                )}
               </div>
+            ) : null}
 
-              {/* Parallel Compare Column */}
-              {compareChapterData && compareVersionMeta && (
-                <div className="space-y-3 border-t border-[#173D2D]/12 pt-6 lg:border-t-0 lg:pt-0 lg:border-l lg:pl-6">
-                  <div className="text-xs font-extrabold text-[#266473] uppercase tracking-wider pb-1">
-                    {compareVersionMeta.code} — {compareVersionMeta.name}
-                  </div>
-                  <div className="space-y-3">
-                    {compareChapterData.verses.map((v) => (
-                      <p
-                        key={v.verse}
-                        className="text-[16px] sm:text-[17px] leading-relaxed text-[#252A26]"
-                      >
-                        <sup className="font-display font-extrabold text-xs text-[#266473] mr-2 tabular-nums">
-                          {v.verse}
-                        </sup>
-                        {v.text}
-                      </p>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : null}
-
-          {/* Bottom Chapter Navigation Bar */}
-          <div className="pt-4 border-t border-[#173D2D]/10 flex items-center justify-between gap-3">
-            <button
-              type="button"
-              disabled={!prevTarget}
-              onClick={() => {
-                if (!prevTarget) return;
-                playTapSound();
-                setSelectedBookId(prevTarget.bookId);
-                setSelectedChapterNum(prevTarget.chapter);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="min-h-[44px] px-4 rounded-xl bg-[#F5F0E5] border border-[#173D2D]/18 hover:border-[#173D2D] disabled:opacity-35 text-xs font-extrabold text-[#173D2D] inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <ChevronLeft className="w-4 h-4" />
-              <span>
+            {/* Chapter navigation */}
+            <div className="mt-10 pt-6 border-t border-border flex items-center justify-between gap-3">
+              <Button
+                variant="outline"
+                size="lg"
+                disabled={!prevTarget}
+                leftIcon={<ChevronLeft />}
+                onClick={() => {
+                  if (!prevTarget) return;
+                  playTapSound();
+                  setSelectedBookId(prevTarget.bookId);
+                  setSelectedChapterNum(prevTarget.chapter);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
                 {prevTarget
                   ? `${getBibleBookById(prevTarget.bookId)?.shortName} ${prevTarget.chapter}`
                   : 'Start'}
+              </Button>
+
+              <span className="hidden sm:block text-xs font-medium text-muted-foreground tabular-nums">
+                {activeBook.name} {selectedChapterNum} of {activeBook.chapters}
               </span>
-            </button>
 
-            <span className="text-xs font-bold text-[#252A26]/65 tabular-nums">
-              {activeBook.name} {selectedChapterNum} of {activeBook.chapters}
-            </span>
-
-            <button
-              type="button"
-              disabled={!nextTarget}
-              onClick={() => {
-                if (!nextTarget) return;
-                playTapSound();
-                setSelectedBookId(nextTarget.bookId);
-                setSelectedChapterNum(nextTarget.chapter);
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }}
-              className="min-h-[44px] px-4 rounded-xl bg-[#173D2D] hover:bg-[#235741] disabled:opacity-35 text-xs font-extrabold text-[#F5F0E5] inline-flex items-center gap-1.5 cursor-pointer"
-            >
-              <span>
+              <Button
+                size="lg"
+                disabled={!nextTarget}
+                rightIcon={<ChevronRight />}
+                onClick={() => {
+                  if (!nextTarget) return;
+                  playTapSound();
+                  setSelectedBookId(nextTarget.bookId);
+                  setSelectedChapterNum(nextTarget.chapter);
+                  window.scrollTo({ top: 0, behavior: 'smooth' });
+                }}
+              >
                 {nextTarget
                   ? `${getBibleBookById(nextTarget.bookId)?.shortName} ${nextTarget.chapter}`
                   : 'End'}
-              </span>
-              <ChevronRight className="w-4 h-4 text-[#C5A46D]" />
-            </button>
+              </Button>
+            </div>
           </div>
+
+          {/* Gentle hint under the page */}
+          <p className="text-xs text-muted-foreground flex flex-wrap items-center justify-center gap-x-2 gap-y-1 text-center">
+            <ModernHighlightIcon size={16} />
+            <span>Tap a verse to highlight, bookmark, or share it.</span>
+            {!isSignedIn && (
+              <button
+                type="button"
+                onClick={onSignIn}
+                className="font-medium text-foreground underline underline-offset-4 cursor-pointer"
+              >
+                Sign in to sync across devices
+              </button>
+            )}
+          </p>
         </section>
       )}
 
       {/* TAB 2: SAVED HIGHLIGHTS & BOOKMARKS */}
       {workspaceTab === 'saved' && (
-        <section className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/15 p-4 sm:p-7 shadow-sm space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-[#173D2D]/10 pb-4">
+        <section className="rounded-3xl bg-surface border border-border p-4 sm:p-7 shadow-sm space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-border pb-4">
             <div>
-              <h2 className="font-display text-xl font-extrabold text-[#173D2D]">
-                Saved Bookmarks & Verse Highlights
+              <h2 className="font-display text-2xl sm:text-3xl font-medium tracking-tight">
+                Saved bookmarks & highlights
               </h2>
-              <p className="text-xs text-[#252A26]/70 mt-1">
+              <p className="text-xs text-muted-foreground mt-1">
                 {bookmarkCount} bookmarked · {highlightCount} color-highlighted verses. Tap any card to jump straight to that chapter.
               </p>
             </div>
 
-            <div className="inline-flex rounded-xl bg-[#F5F0E5] p-1 border border-[#173D2D]/15 self-start">
+            <div className="inline-flex rounded-full bg-muted p-1 border border-border self-start">
               {(
                 [
                   { id: 'all', label: `All (${totalSavedCount})` },
@@ -1196,10 +1119,10 @@ export function BibleLibraryView({
                     playTapSound();
                     setSavedFilter(tab.id);
                   }}
-                  className={`min-h-[36px] px-3 rounded-lg text-xs font-extrabold cursor-pointer transition-colors ${
+                  className={`min-h-[36px] px-3 sm:px-4 rounded-full text-xs sm:text-sm font-medium cursor-pointer transition-colors ${
                     savedFilter === tab.id
-                      ? 'bg-[#173D2D] text-[#F5F0E5]'
-                      : 'text-[#173D2D]/75'
+                      ? 'bg-surface text-foreground shadow-sm'
+                      : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
                   {tab.label}
@@ -1209,20 +1132,14 @@ export function BibleLibraryView({
           </div>
 
           {savedAnnotations.length === 0 ? (
-            <div className="rounded-2xl bg-[#F5F0E5] border border-[#173D2D]/12 p-8 text-center space-y-3">
-              <p className="font-display text-base font-extrabold text-[#173D2D]">
+            <div className="rounded-2xl bg-muted/60 border border-border p-10 text-center space-y-3">
+              <p className="font-display text-2xl font-medium">
                 No saved verses here yet
               </p>
-              <p className="text-xs text-[#252A26]/70 max-w-md mx-auto">
+              <p className="text-xs text-muted-foreground max-w-md mx-auto">
                 Open the Bible Reader, tap or highlight any verse, and choose a highlight color or Bookmark to build your personal Scripture treasury.
               </p>
-              <button
-                type="button"
-                onClick={() => setWorkspaceTab('reader')}
-                className="min-h-[42px] px-5 rounded-xl bg-[#173D2D] text-[#F5F0E5] text-xs font-extrabold cursor-pointer"
-              >
-                Open Bible Reader
-              </button>
+              <Button onClick={() => setWorkspaceTab('reader')}>Open Bible reader</Button>
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-3.5">
@@ -1234,12 +1151,12 @@ export function BibleLibraryView({
                     className={`rounded-2xl border p-4 flex flex-col justify-between gap-3 ${
                       style
                         ? `${style.surfaceClass} ${style.borderClass}`
-                        : 'bg-[#F5F0E5] border-[#173D2D]/15'
+                        : 'bg-ivory border-border'
                     }`}
                   >
                     <div className="space-y-2">
                       <div className="flex items-center justify-between gap-2">
-                        <span className="font-display text-xs font-extrabold text-[#173D2D]">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-gold-deep">
                           {item.reference} ({item.versionId.toUpperCase()})
                         </span>
                         <div className="flex items-center gap-1.5">
@@ -1251,18 +1168,18 @@ export function BibleLibraryView({
                             />
                           )}
                           {item.bookmarked && (
-                            <Bookmark className="w-4 h-4 fill-[#C5A46D] text-[#173D2D]" />
+                            <Bookmark className="w-4 h-4 fill-gold text-gold-deep" />
                           )}
                         </div>
                       </div>
-                      <p className="text-sm leading-relaxed text-[#252A26]">
+                      <p className="font-display text-lg leading-relaxed text-foreground">
                         “{item.text}”
                       </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button
-                        type="button"
+                      <Button
+                        size="sm"
                         onClick={() => {
                           handleSelectVersion(item.versionId);
                           setSelectedBookId(item.bookId);
@@ -1270,13 +1187,14 @@ export function BibleLibraryView({
                           setFocusVerseNum(item.verse);
                           setWorkspaceTab('reader');
                         }}
-                        className="min-h-[38px] px-3 rounded-xl bg-[#173D2D] text-[#F5F0E5] text-xs font-bold cursor-pointer"
                       >
-                        Read in Chapter
-                      </button>
+                        Read in chapter
+                      </Button>
 
-                      <button
-                        type="button"
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        leftIcon={<ModernShareIcon size={14} />}
                         onClick={() => {
                           playTapSound();
                           onOpenVerseBanner({
@@ -1285,14 +1203,14 @@ export function BibleLibraryView({
                             versionCode: item.versionId.toUpperCase(),
                           });
                         }}
-                        className="min-h-[38px] px-3 rounded-xl bg-[#C5A46D] text-[#173D2D] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
                       >
-                        <ModernShareIcon size={14} />
-                        <span>Banner</span>
-                      </button>
+                        Banner
+                      </Button>
 
-                      <button
-                        type="button"
+                      <Button
+                        size="icon"
+                        variant="ghost"
+                        className="ml-auto"
                         onClick={() => {
                           playTapSound();
                           onSaveVerseAnnotation({
@@ -1307,10 +1225,9 @@ export function BibleLibraryView({
                           });
                         }}
                         aria-label={`Remove ${item.reference}`}
-                        className="min-h-[38px] min-w-[38px] ml-auto rounded-xl bg-[#FCF9F2] border border-[#173D2D]/15 hover:border-[#C63D3D] text-[#252A26] hover:text-[#C63D3D] flex items-center justify-center cursor-pointer"
                       >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
+                        <Trash2 />
+                      </Button>
                     </div>
                   </div>
                 );
@@ -1323,12 +1240,15 @@ export function BibleLibraryView({
       {/* TAB 3: ALL 10 BIBLE VERSIONS (REQUESTED + DOWNLOADABLE OFFLINE EDITIONS) */}
       {workspaceTab === 'editions' && (
         <div className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-2xl bg-[#FCF9F2] border border-[#173D2D]/12 px-5 py-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl bg-surface border border-border px-6 py-5 shadow-sm">
             <div>
-              <h2 className="font-display text-lg font-extrabold text-[#173D2D]">
-                All 10 Bible Versions (KJV · NKJV · AMP · NLT · MESSAGE · ESV · TPT · WEB · ASV · BBE)
+              <h2 className="font-display text-2xl sm:text-3xl font-medium tracking-tight">
+                All 10 Bible versions
               </h2>
-              <p className="text-xs text-[#252A26]/75 mt-0.5">
+              <p className="text-xs font-medium tracking-wider text-gold-deep mt-1">
+                KJV · NKJV · AMP · NLT · MESSAGE · ESV · TPT · WEB · ASV · BBE
+              </p>
+              <p className="text-sm text-muted-foreground mt-2">
                 Download complete 66-book public-domain editions for offline reading ({downloadedCount} / 4 saved offline) or launch licensed editions directly per chapter and in Banner Studio.
               </p>
             </div>
@@ -1349,92 +1269,88 @@ export function BibleLibraryView({
                     key={publicVer.id}
                     initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
                     animate={{ opacity: 1, y: 0 }}
-                    className={`rounded-3xl border p-5 shadow-sm flex flex-col justify-between gap-4 transition-colors ${
+                    className={`rounded-3xl border p-6 shadow-sm flex flex-col justify-between gap-4 transition-colors ${
                       isSelected
-                        ? 'bg-[#FCF9F2] border-[#173D2D] ring-1 ring-[#173D2D]/15'
-                        : 'bg-[#FCF9F2] border-[#173D2D]/12'
+                        ? 'bg-surface border-emerald-700 ring-2 ring-emerald-700/15'
+                        : 'bg-surface border-border'
                     }`}
                   >
                     <div className="space-y-2.5">
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex items-center gap-2.5">
-                          <span className="px-2.5 py-1 rounded-xl bg-[#173D2D] text-[#C5A46D] font-display text-xs font-extrabold tracking-wider">
+                          <span className="px-3 py-1 rounded-full bg-emerald-800 text-gold text-xs font-semibold tracking-wider">
                             {publicVer.code}
                           </span>
-                          <span className="text-xs font-semibold text-[#A68449]">
+                          <span className="text-xs font-semibold text-gold-deep">
                             {publicVer.year} · {publicVer.style}
                           </span>
                         </div>
 
                         {offlineRecord ? (
-                          <span className="inline-flex items-center gap-1 text-xs font-bold text-[#1E7F4F] tabular-nums">
+                          <span className="inline-flex items-center gap-1 text-xs font-bold text-emerald-700 tabular-nums">
                             <CheckCircle2 className="w-4 h-4" />
                             <span>
                               Offline ({(offlineRecord.byteSize / (1024 * 1024)).toFixed(1)} MB)
                             </span>
                           </span>
                         ) : (
-                          <span className="text-[11px] font-bold text-[#1E7F4F]">
+                          <span className="text-[11px] font-bold text-emerald-700">
                             Full In-App & Offline
                           </span>
                         )}
                       </div>
 
                       <div>
-                        <h3 className="font-display text-lg font-extrabold text-[#173D2D]">
+                        <h3 className="font-display text-2xl font-medium">
                           {publicVer.name}
                         </h3>
-                        <p className="text-xs text-[#252A26]/75 mt-1 leading-relaxed">
+                        <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
                           {publicVer.description}
                         </p>
                       </div>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2 pt-1">
-                      <button
-                        type="button"
+                      <Button
+                        size="sm"
+                        variant={isSelected ? 'default' : 'outline'}
                         onClick={() => {
                           handleSelectEditionCode(code);
                           setWorkspaceTab('reader');
                         }}
-                        className={`min-h-[40px] px-4 py-2 rounded-xl font-display text-xs font-extrabold transition-colors cursor-pointer ${
-                          isSelected
-                            ? 'bg-[#173D2D] text-[#F5F0E5]'
-                            : 'bg-[#F5F0E5] border border-[#173D2D]/20 text-[#173D2D] hover:border-[#173D2D]/45'
-                        }`}
                       >
                         {isSelected ? 'Open Reader' : `Read ${publicVer.code}`}
-                      </button>
+                      </Button>
 
                       {offlineRecord ? (
-                        <button
-                          type="button"
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          leftIcon={<Trash2 />}
                           onClick={() => handleRemoveOffline(publicVer.id)}
-                          className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#F5F0E5] border border-[#173D2D]/15 hover:border-[#C63D3D]/40 text-xs font-bold text-[#252A26] hover:text-[#C63D3D] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Remove Offline</span>
-                        </button>
+                          Remove offline
+                        </Button>
                       ) : (
-                        <button
-                          type="button"
+                        <Button
+                          size="sm"
+                          leftIcon={<Download />}
+                          loading={isDownloading}
                           disabled={isDownloading}
                           onClick={() => handleDownloadOffline(publicVer.id)}
-                          className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#C5A46D] hover:bg-[#D2B37E] disabled:opacity-50 text-xs font-extrabold text-[#173D2D] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                         >
-                          <Download className="w-3.5 h-3.5" />
-                          <span>{isDownloading ? 'Saving Full Bible...' : 'Download All 66 Books'}</span>
-                        </button>
+                          {isDownloading ? 'Saving full Bible…' : 'Download all 66 books'}
+                        </Button>
                       )}
 
-                      <button
-                        type="button"
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        leftIcon={<FileText />}
                         onClick={() => handleExportTxt(publicVer.id)}
-                        className="min-h-[40px] px-3 py-2 rounded-xl bg-[#FCF9F2] border border-[#173D2D]/15 hover:border-[#173D2D]/40 text-xs font-bold text-[#173D2D] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                       >
-                        <FileText className="w-3.5 h-3.5 text-[#A68449]" />
-                        <span>Save .TXT</span>
-                      </button>
+                        Save .TXT
+                      </Button>
                     </div>
                   </motion.div>
                 );
@@ -1450,66 +1366,65 @@ export function BibleLibraryView({
                   key={licensedVer.id}
                   initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className={`rounded-3xl border p-5 shadow-sm flex flex-col justify-between gap-4 transition-colors ${
+                  className={`rounded-3xl border p-6 shadow-sm flex flex-col justify-between gap-4 transition-colors ${
                     isSelected
-                      ? 'bg-[#FCF9F2] border-[#173D2D] ring-1 ring-[#173D2D]/15'
-                      : 'bg-[#FCF9F2] border-[#173D2D]/12'
+                      ? 'bg-surface border-emerald-700 ring-2 ring-emerald-700/15'
+                      : 'bg-surface border-border'
                   }`}
                 >
                   <div className="space-y-2.5">
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2.5">
-                        <span className="px-2.5 py-1 rounded-xl bg-[#173D2D] text-[#C5A46D] font-display text-xs font-extrabold tracking-wider">
+                        <span className="px-3 py-1 rounded-full bg-emerald-800 text-gold text-xs font-semibold tracking-wider">
                           {licensedVer.code}
                         </span>
-                        <span className="text-xs font-semibold text-[#A68449]">
+                        <span className="text-xs font-semibold text-gold-deep">
                           {licensedVer.style}
                         </span>
                       </div>
 
-                      <span className="text-[11px] font-bold text-[#266473]">
+                      <span className="text-[11px] font-bold text-sapphire">
                         Publisher Edition
                       </span>
                     </div>
 
                     <div>
-                      <h3 className="font-display text-lg font-extrabold text-[#173D2D]">
+                      <h3 className="font-display text-2xl font-medium">
                         {licensedVer.name}
                       </h3>
-                      <p className="text-xs text-[#252A26]/75 mt-1 leading-relaxed">
+                      <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
                         Published by {licensedVer.publisher}. Read any chapter directly via BibleGateway or create shareable {licensedVer.code} Verse Banners.
                       </p>
                     </div>
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        handleSelectEditionCode(code);
-                        setWorkspaceTab('reader');
-                      }}
-                      className={`min-h-[40px] px-4 py-2 rounded-xl font-display text-xs font-extrabold transition-colors cursor-pointer ${
-                        isSelected
-                          ? 'bg-[#173D2D] text-[#F5F0E5]'
-                          : 'bg-[#F5F0E5] border border-[#173D2D]/20 text-[#173D2D] hover:border-[#173D2D]/45'
-                      }`}
-                    >
-                      {isSelected ? 'Selected in Reader' : `Use ${licensedVer.code}`}
-                    </button>
+                    <Button
+                        size="sm"
+                        variant={isSelected ? 'default' : 'outline'}
+                        onClick={() => {
+                          handleSelectEditionCode(code);
+                          setWorkspaceTab('reader');
+                        }}
+                      >
+                        {isSelected ? 'Selected in Reader' : `Use ${licensedVer.code}`}
+                      </Button>
 
                     <a
                       href={externalHref}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#F5F0E5] border border-[#173D2D]/18 hover:border-[#173D2D] text-xs font-bold text-[#173D2D] inline-flex items-center gap-1.5 transition-colors"
+                      data-surface={buttonSurface.outline}
+                      className={buttonVariants({ variant: 'outline', size: 'sm' })}
                     >
                       <span>Read {activeBook.shortName} {selectedChapterNum}</span>
                       <ExternalLink className="w-3.5 h-3.5" />
                     </a>
 
-                    <button
-                      type="button"
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      leftIcon={<ModernShareIcon size={14} />}
                       onClick={() => {
                         playTapSound();
                         onOpenVerseBanner({
@@ -1518,11 +1433,9 @@ export function BibleLibraryView({
                           versionCode: licensedVer.code,
                         });
                       }}
-                      className="min-h-[40px] px-3.5 py-2 rounded-xl bg-[#DCE5D9]/70 hover:bg-[#DCE5D9] text-xs font-bold text-[#173D2D] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                     >
-                      <ModernShareIcon size={14} />
-                      <span>Banner</span>
-                    </button>
+                      Banner
+                    </Button>
                   </div>
                 </motion.div>
               );

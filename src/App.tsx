@@ -6,6 +6,7 @@ import {
 } from 'lucide-react';
 import { MotionConfig } from 'motion/react';
 import { GrapheLogo } from './components/brand/GrapheLogo';
+import { Button } from '@/components/wensity/button';
 import { BibleLibraryView } from './components/bible/BibleLibraryView';
 import { ChallengesAndAchievementsView } from './components/challenges/ChallengesAndAchievementsView';
 import { AnimatedNumber } from './components/common/AnimatedNumber';
@@ -510,9 +511,9 @@ function GrapheApp() {
   const quickNextLesson = getNextLessonForJourney(activeJourney, progress.completedLessonIds);
 
   return (
-    <div className="min-h-dvh bg-[#F5F0E5] text-[#252A26] flex flex-col overflow-x-hidden">
+    <div className="min-h-dvh bg-[#F5F0E5] text-[#252A26] flex flex-col overflow-x-clip">
       {/* Clean 3-Zone Top Bar */}
-      <header className="sticky top-0 z-30 bg-[#F5F0E5]/95 backdrop-blur-md border-b border-[#173D2D]/10 pt-safe">
+      <header className="sticky top-0 z-30 bg-ivory/85 backdrop-blur-xl border-b border-border pt-safe">
         <div className="max-w-6xl mx-auto px-3.5 sm:px-6 h-[54px] sm:h-16 flex items-center justify-between gap-2 sm:gap-8">
           {/* Zone 1: Single-element Brand Wordmark */}
           <button
@@ -521,14 +522,14 @@ function GrapheApp() {
               playTapSound();
               setActiveTab('home');
             }}
-            className="whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-[#173D2D] rounded-lg py-1 min-h-[44px] inline-flex items-center"
+            className="whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-700 rounded-lg py-1 min-h-[44px] inline-flex items-center"
             aria-label="GRAPHĒ Home"
           >
             <GrapheLogo size="sm" variant="dark" />
           </button>
 
           {/* Zone 2: Desktop Navigation Links */}
-          <nav className="hidden md:flex items-center gap-6 text-sm font-bold">
+          <nav className="hidden md:flex items-center gap-1 p-1 rounded-full bg-muted/70 border border-border text-sm font-medium">
             {(
               [
                 { id: 'home', label: 'Dashboard' },
@@ -544,10 +545,11 @@ function GrapheApp() {
                   playTapSound();
                   setActiveTab(item.id);
                 }}
-                className={`py-1 border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                aria-current={activeTab === item.id ? 'page' : undefined}
+                className={`px-4 py-1.5 rounded-full transition-all whitespace-nowrap shrink-0 cursor-pointer ${
                   activeTab === item.id
-                    ? 'border-[#173D2D] text-[#173D2D]'
-                    : 'border-transparent text-[#252A26]/70 hover:text-[#173D2D]'
+                    ? 'bg-surface text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
                 }`}
               >
                 {item.label}
@@ -567,51 +569,41 @@ function GrapheApp() {
               }}
               aria-label="Study alarm settings"
               title="Consistency Plan & Study Alarm"
-              className={`min-w-[40px] min-h-[40px] sm:min-w-[42px] sm:min-h-[42px] rounded-xl border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
+              className={`min-w-[40px] min-h-[40px] sm:min-w-[42px] sm:min-h-[42px] rounded-full border flex items-center justify-center transition-colors cursor-pointer shrink-0 ${
                 progress.studyAlarm?.enabled
-                  ? 'bg-[#FCEEE4] border-[#D96B27]/35'
-                  : 'bg-[#FCF9F2] border-[#173D2D]/12 hover:border-[#173D2D]/30'
+                  ? 'bg-orange-50 border-orange-300'
+                  : 'bg-surface border-border hover:border-emerald-700/40'
               }`}
             >
               <ModernAlarmIcon size={18} />
             </button>
 
-            <div className="hidden sm:flex items-center gap-3 text-xs font-extrabold text-[#173D2D] mr-1">
-              <span className="inline-flex items-center gap-1 text-[#D96B27] tabular-nums">
+            <div className="hidden sm:flex items-center gap-1 text-xs font-semibold text-foreground rounded-full bg-surface border border-border pl-2.5 pr-3 py-1.5 mr-1">
+              <span className="inline-flex items-center gap-1 text-orange-600 tabular-nums">
                 <ModernStreakIcon size={18} />
                 <AnimatedNumber value={progress.currentStreak} />
               </span>
-              <span className="text-[#173D2D]/25" aria-hidden="true">
-                ·
+              <span className="text-border mx-1.5" aria-hidden="true">
+                |
               </span>
-              <span className="inline-flex items-center gap-1 text-[#173D2D] tabular-nums">
+              <span className="inline-flex items-center gap-1 text-foreground tabular-nums">
                 <ModernXpIcon size={18} />
                 <AnimatedNumber value={progress.totalXp} suffix=" XP" />
               </span>
             </div>
 
             {!authReady ? (
-              <span className="text-xs font-semibold text-[#252A26]/55 whitespace-nowrap">
+              <span className="text-xs font-medium text-muted-foreground whitespace-nowrap">
                 Loading...
               </span>
             ) : user ? (
-              <button
-                type="button"
-                onClick={handleSignOut}
-                className="min-h-[40px] px-3 sm:px-3.5 py-1.5 rounded-xl bg-[#FCF9F2] border border-[#173D2D]/15 hover:border-[#173D2D]/35 text-xs font-bold text-[#173D2D] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                <LogOut className="w-3.5 h-3.5" />
-                <span className="hidden xs:inline sm:inline">Sign Out</span>
-              </button>
+              <Button size="sm" variant="outline" leftIcon={<LogOut />} onClick={handleSignOut}>
+                <span className="hidden sm:inline">Sign out</span>
+              </Button>
             ) : (
-              <button
-                type="button"
-                onClick={handleSignIn}
-                className="min-h-[40px] px-3 sm:px-4 py-1.5 rounded-xl bg-[#173D2D] hover:bg-[#235741] text-[#F5F0E5] text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer transition-colors"
-              >
-                <LogIn className="w-3.5 h-3.5 text-[#C5A46D]" />
-                <span>Sign In</span>
-              </button>
+              <Button size="sm" leftIcon={<LogIn />} onClick={handleSignIn}>
+                Sign in
+              </Button>
             )}
           </div>
         </div>
@@ -683,10 +675,10 @@ function GrapheApp() {
       </main>
 
       {/* Quiet Brand Footer */}
-      <footer className="hidden md:block border-t border-[#173D2D]/10 bg-[#FCF9F2]/60 py-5">
+      <footer className="hidden md:block border-t border-border bg-surface/60 py-6">
         <div className="max-w-6xl mx-auto px-6 flex items-center justify-between gap-4">
           <GrapheLogo size="sm" variant="dark" />
-          <p className="text-xs font-semibold tracking-[0.14em] text-[#173D2D]/70 uppercase">
+          <p className="text-xs font-medium tracking-[0.16em] text-gold-deep uppercase">
             Know the Word. Live the Word.
           </p>
         </div>
@@ -695,7 +687,7 @@ function GrapheApp() {
       {/* Mobile Bottom Thumb-Zone Navigation (compact <= 15% mobile height) */}
       <nav
         aria-label="Primary mobile navigation"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-[#FCF9F2]/96 backdrop-blur-md border-t border-[#173D2D]/12 pb-safe"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 bg-surface/90 backdrop-blur-xl border-t border-border pb-safe"
       >
         <div className="grid grid-cols-4 h-[60px] items-center">
           {(
@@ -715,19 +707,18 @@ function GrapheApp() {
                   playTapSound();
                   setActiveTab(item.id);
                 }}
+                aria-current={active ? 'page' : undefined}
                 className={`relative h-full min-h-[44px] flex flex-col items-center justify-center gap-1 cursor-pointer transition-colors ${
-                  active
-                    ? 'text-[#173D2D] font-extrabold'
-                    : 'text-[#252A26]/60 font-semibold opacity-75'
+                  active ? 'text-emerald-800 font-semibold' : 'text-muted-foreground font-medium'
                 }`}
               >
-                {active && (
-                  <span
-                    aria-hidden="true"
-                    className="absolute top-0 w-7 h-[3px] rounded-b-full bg-[#173D2D]"
-                  />
-                )}
-                {item.icon}
+                <span
+                  className={`flex items-center justify-center w-14 h-8 rounded-full transition-colors ${
+                    active ? 'bg-emerald-100' : ''
+                  }`}
+                >
+                  {item.icon}
+                </span>
                 <span className="text-[11px] leading-none">{item.label}</span>
               </button>
             );

@@ -33,6 +33,10 @@ import {
 import { playTapSound } from '../../utils/sound';
 import { AnimatedNumber } from '../common/AnimatedNumber';
 import { FolioMascot } from '../mascot/FolioMascot';
+import { Badge } from '@/components/wensity/badge';
+import { Button } from '@/components/wensity/button';
+import { Card } from '@/components/wensity/card';
+import { Progress } from '@/components/wensity/progress';
 
 interface ChallengesAndAchievementsViewProps {
   progress: UserProgress;
@@ -129,18 +133,18 @@ export function ChallengesAndAchievementsView({
       {/* Header + Segmented View Switch */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="font-display text-2xl sm:text-3xl font-extrabold text-[#173D2D]">
-            Challenges & Milestones
+          <h1 className="font-display text-3xl sm:text-5xl font-medium tracking-tight">
+            Challenges & milestones
           </h1>
-          <p className="text-sm text-[#252A26]/75 mt-1">
+          <p className="text-base text-muted-foreground mt-2">
             Stay consistent with weekly goals, unlock badges, and celebrate steady learning.
           </p>
         </div>
 
-        <div className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex items-center gap-1 p-1.5 rounded-2xl bg-[#DCE5D9]/70 border border-[#173D2D]/10 sm:self-start">
+        <div role="tablist" className="w-full sm:w-auto grid grid-cols-3 sm:inline-flex items-center gap-1 p-1 rounded-full bg-muted border border-border sm:self-start">
           {(
             [
-              { id: 'challenges', label: 'Weekly Challenges', shortLabel: 'Challenges' },
+              { id: 'challenges', label: 'Weekly challenges', shortLabel: 'Challenges' },
               { id: 'achievements', label: 'Badges', shortLabel: 'Badges' },
               { id: 'leaderboard', label: 'Leaderboard', shortLabel: 'Leaders' },
             ] as const
@@ -148,14 +152,16 @@ export function ChallengesAndAchievementsView({
             <button
               key={item.id}
               type="button"
+              role="tab"
+              aria-selected={tab === item.id}
               onClick={() => {
                 playTapSound();
                 setTab(item.id);
               }}
-              className={`min-h-[42px] px-2 sm:px-3.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold transition-all cursor-pointer whitespace-nowrap truncate ${
+              className={`min-h-[40px] px-2.5 sm:px-4 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-all cursor-pointer whitespace-nowrap ${
                 tab === item.id
-                  ? 'bg-[#173D2D] text-[#F5F0E5] shadow-xs'
-                  : 'text-[#173D2D]/80 hover:text-[#173D2D]'
+                  ? 'bg-surface text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
               }`}
             >
               <span className="sm:hidden">{item.shortLabel}</span>
@@ -169,14 +175,14 @@ export function ChallengesAndAchievementsView({
       {tab === 'challenges' && (
         <div className="space-y-5">
           {adminConfig && (
-            <div className="rounded-2xl bg-[#173D2D] text-[#F5F0E5] px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="rounded-3xl bg-emerald-900 text-white px-6 py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <p className="text-xs font-semibold text-[#C5A46D]">Community Spotlight</p>
-                <p className="font-display text-lg font-extrabold">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold">Community spotlight</p>
+                <p className="font-display text-2xl font-medium mt-1">
                   {adminConfig.featuredChallengeTitle}
                 </p>
               </div>
-              <span className="text-sm font-bold text-[#DCE5D9] tabular-nums">
+              <span className="text-sm font-medium text-white/80 tabular-nums">
                 Goal: {adminConfig.featuredChallengeTargetXp} XP
               </span>
             </div>
@@ -195,53 +201,51 @@ export function ChallengesAndAchievementsView({
                   key={challenge.id}
                   initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
                   animate={{ opacity: 1, y: 0 }}
-                  className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/12 p-5 shadow-sm flex flex-col justify-between gap-5"
+                  className="flex"
                 >
+                <Card className="p-6 flex flex-col justify-between gap-6 w-full">
                   <div className="space-y-3">
                     <div className="flex items-center justify-between gap-2">
-                      <div className="w-10 h-10 rounded-2xl bg-[#F8F0DC] flex items-center justify-center">
+                      <div className="w-11 h-11 rounded-2xl bg-gold/20 flex items-center justify-center">
                         <ModernTrophyIcon size={22} />
                       </div>
-                      <span className="font-display text-sm font-extrabold text-[#1E7F4F] tabular-nums">
+                      <Badge variant="brand" size="md" radius="pill">
                         +{challenge.xpReward} XP
-                      </span>
+                      </Badge>
                     </div>
 
                     <div>
-                      <h2 className="font-display text-base font-extrabold text-[#173D2D]">
+                      <h2 className="font-display text-xl font-medium">
                         {challenge.title}
                       </h2>
-                      <p className="text-xs text-[#252A26]/75 mt-1 leading-relaxed">
+                      <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
                         {challenge.description}
                       </p>
                     </div>
 
-                    <div className="space-y-1.5">
-                      <div className="flex justify-between text-xs font-semibold text-[#173D2D] tabular-nums">
+                    <div className="space-y-2">
+                      <div className="flex justify-between text-sm text-muted-foreground tabular-nums">
                         <span>Progress</span>
-                        <span>
+                        <span className="font-medium text-foreground">
                           {Math.min(currentVal, challenge.target)} / {challenge.target}
                         </span>
                       </div>
-                      <div className="w-full h-2.5 rounded-full bg-[#DCE5D9] overflow-hidden">
-                        <div
-                          className={`h-full rounded-full transition-all ${
-                            claimed || readyToClaim ? 'bg-[#1E7F4F]' : 'bg-[#C5A46D]'
-                          }`}
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
+                      <Progress size="md" value={Math.max(pct, 3)} label={`${challenge.title} progress`} />
                     </div>
                   </div>
 
                   {claimed ? (
-                    <div className="min-h-[44px] rounded-2xl bg-[#E5F4EC] text-[#1E7F4F] font-display font-bold text-sm flex items-center justify-center gap-2">
+                    <div className="min-h-[48px] rounded-2xl bg-emerald-50 text-emerald-800 font-medium text-sm flex items-center justify-center gap-2">
                       <CheckCircle2 className="w-4 h-4" />
-                      <span>Reward Claimed</span>
+                      <span>Reward claimed</span>
                     </div>
                   ) : (
-                    <button
-                      type="button"
+                    <Button
+                      size="md"
+                      variant={readyToClaim ? 'default' : 'secondary'}
+                      className="w-full"
+                      leftIcon={<ModernXpIcon size={18} />}
+                      loading={claimingId === challenge.id}
                       disabled={!readyToClaim || claimingId === challenge.id}
                       onClick={async () => {
                         setClaimingId(challenge.id);
@@ -251,22 +255,11 @@ export function ChallengesAndAchievementsView({
                           setClaimingId(null);
                         }
                       }}
-                      className={`min-h-[44px] rounded-2xl font-display font-bold text-sm flex items-center justify-center gap-2 transition-all ${
-                        readyToClaim
-                          ? 'bg-[#C5A46D] hover:bg-[#D2B37E] text-[#173D2D] border-b-4 border-[#97763E] cursor-pointer'
-                          : 'bg-[#F5F0E5] text-[#252A26]/45 border border-[#173D2D]/10 cursor-not-allowed'
-                      }`}
                     >
-                      <ModernXpIcon size={18} />
-                      <span>
-                        {claimingId === challenge.id
-                          ? 'Validating...'
-                          : readyToClaim
-                            ? 'Claim Reward'
-                            : 'In Progress'}
-                      </span>
-                    </button>
+                      {readyToClaim ? 'Claim reward' : 'In progress'}
+                    </Button>
                   )}
+                </Card>
                 </motion.div>
               );
             })}
@@ -276,52 +269,48 @@ export function ChallengesAndAchievementsView({
           {progress.role === 'admin' && (
             <form
               onSubmit={handleSaveAdmin}
-              className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/20 p-6 space-y-4 shadow-sm"
+              className="rounded-3xl bg-surface border border-border p-6 space-y-4 shadow-sm"
             >
-              <div className="flex items-center gap-2.5 text-[#173D2D]">
-                <Settings2 className="w-5 h-5 text-[#C5A46D]" />
-                <h3 className="font-display text-base font-extrabold">
-                  Administrator · Featured Weekly Spotlight
+              <div className="flex items-center gap-2.5 text-foreground">
+                <Settings2 className="w-5 h-5 text-gold-deep" />
+                <h3 className="font-display text-xl font-medium">
+                  Administrator · featured weekly spotlight
                 </h3>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <label className="sm:col-span-2 block space-y-1">
-                  <span className="text-xs font-bold text-[#173D2D]/80">Spotlight Title</span>
+                  <span className="text-xs font-bold text-muted-foreground">Spotlight title</span>
                   <input
                     type="text"
                     maxLength={120}
                     value={adminTitle}
                     onChange={(e) => setAdminTitle(e.target.value)}
                     placeholder="e.g. Week of Psalms Reading Goal"
-                    className="w-full min-h-[44px] rounded-xl bg-[#F5F0E5] border border-[#173D2D]/20 px-3.5 text-sm text-[#252A26]"
+                    className="w-full min-h-[44px] rounded-xl bg-ivory border border-border px-3.5 text-sm text-foreground"
                   />
                 </label>
 
                 <label className="block space-y-1">
-                  <span className="text-xs font-bold text-[#173D2D]/80">Target XP</span>
+                  <span className="text-xs font-bold text-muted-foreground">Target XP</span>
                   <input
                     type="number"
                     min={20}
                     max={2000}
                     value={adminTargetXp}
                     onChange={(e) => setAdminTargetXp(Number(e.target.value))}
-                    className="w-full min-h-[44px] rounded-xl bg-[#F5F0E5] border border-[#173D2D]/20 px-3.5 text-sm text-[#252A26] tabular-nums"
+                    className="w-full min-h-[44px] rounded-xl bg-ivory border border-border px-3.5 text-sm text-foreground tabular-nums"
                   />
                 </label>
               </div>
 
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-[#1E7F4F] font-semibold">
+                <span className="text-xs text-emerald-700 font-medium">
                   {adminSavedMsg ?? ''}
                 </span>
-                <button
-                  type="submit"
-                  disabled={savingAdmin}
-                  className="min-h-[44px] px-5 py-2 rounded-xl bg-[#173D2D] hover:bg-[#235741] text-[#F5F0E5] text-sm font-bold cursor-pointer"
-                >
-                  {savingAdmin ? 'Saving...' : 'Save Spotlight'}
-                </button>
+                <Button type="submit" loading={savingAdmin} disabled={savingAdmin}>
+                  Save spotlight
+                </Button>
               </div>
             </form>
           )}
@@ -331,7 +320,7 @@ export function ChallengesAndAchievementsView({
       {/* Tab 2: Achievement Badges */}
       {tab === 'achievements' && (
         <div className="space-y-5">
-          <div className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/12 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-3xl bg-surface border border-border p-4 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <FolioMascot
               mood={progress.unlockedAchievementIds.length > 0 ? 'proud' : 'waving'}
               size="sm"
@@ -342,10 +331,10 @@ export function ChallengesAndAchievementsView({
               }
             />
             <div className="sm:text-right shrink-0 self-end sm:self-auto">
-              <div className="font-display text-2xl font-extrabold text-[#173D2D] tabular-nums">
+              <div className="font-display text-4xl font-medium tabular-nums">
                 <AnimatedNumber value={progress.unlockedAchievementIds.length} /> / {ACHIEVEMENTS.length}
               </div>
-              <div className="text-xs text-[#252A26]/65">Badges earned</div>
+              <div className="text-sm text-muted-foreground">Badges earned</div>
             </div>
           </div>
 
@@ -357,33 +346,33 @@ export function ChallengesAndAchievementsView({
                   key={ach.id}
                   className={`rounded-3xl border p-5 flex items-start gap-4 transition-colors ${
                     unlocked
-                      ? 'bg-[#FCF9F2] border-[#C5A46D]/60 shadow-sm'
-                      : 'bg-[#F5F0E5]/70 border-[#173D2D]/10 opacity-80'
+                      ? 'bg-surface border-gold/60 shadow-sm'
+                      : 'bg-muted/60 border-border opacity-80'
                   }`}
                 >
                   <div
                     className={`w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 ${
                       unlocked
-                        ? 'bg-[#173D2D] text-[#C5A46D]'
-                        : 'bg-[#DCE5D9] text-[#252A26]/45'
+                        ? 'bg-emerald-800 text-gold'
+                        : 'bg-muted text-muted-foreground'
                     }`}
                   >
                     {unlocked ? renderAchievementIcon(ach.icon) : <Lock className="w-5 h-5" />}
                   </div>
                   <div className="space-y-1 flex-1">
                     <div className="flex items-center justify-between gap-2">
-                      <h3 className="font-display text-sm font-extrabold text-[#173D2D]">
+                      <h3 className="font-display text-lg font-medium leading-snug">
                         {ach.title}
                       </h3>
                       <span
-                        className={`text-xs font-bold tabular-nums ${
-                          unlocked ? 'text-[#1E7F4F]' : 'text-[#252A26]/55'
+                        className={`text-xs font-semibold tabular-nums ${
+                          unlocked ? 'text-emerald-700' : 'text-muted-foreground'
                         }`}
                       >
                         +{ach.xpBonus} XP
                       </span>
                     </div>
-                    <p className="text-xs text-[#252A26]/75 leading-relaxed">
+                    <p className="text-sm text-muted-foreground leading-relaxed">
                       {ach.description}
                     </p>
                   </div>
@@ -397,50 +386,42 @@ export function ChallengesAndAchievementsView({
       {/* Tab 3: Optional Opt-In Leaderboard */}
       {tab === 'leaderboard' && (
         <div className="space-y-5">
-          <div className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/12 p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="rounded-3xl bg-surface border border-border p-5 sm:p-6 shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div className="flex items-center gap-3.5">
-              <div className="w-11 h-11 rounded-2xl bg-[#DCE5D9] flex items-center justify-center shrink-0">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-50 flex items-center justify-center shrink-0">
                 <ModernUsersIcon size={22} />
               </div>
               <div>
-                <h2 className="font-display text-base font-extrabold text-[#173D2D]">
-                  Community Leaderboard (Optional)
+                <h2 className="font-display text-xl font-medium">
+                  Community leaderboard (optional)
                 </h2>
-                <p className="text-xs text-[#252A26]/75 mt-0.5">
+                <p className="text-sm text-muted-foreground mt-0.5">
                   Share your study momentum with fellow learners, or keep your learning private.
                 </p>
               </div>
             </div>
 
             {isSignedIn ? (
-              <button
-                type="button"
+              <Button
+                variant={progress.showOnLeaderboard ? 'default' : 'outline'}
+                className="shrink-0"
                 onClick={() => {
                   playTapSound();
                   onToggleLeaderboard(!progress.showOnLeaderboard);
                 }}
-                className={`min-h-[44px] px-4 py-2 rounded-xl text-xs font-bold border transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  progress.showOnLeaderboard
-                    ? 'bg-[#1E7F4F] text-white border-[#1E7F4F]'
-                    : 'bg-[#F5F0E5] text-[#173D2D] border-[#173D2D]/20'
-                }`}
               >
-                {progress.showOnLeaderboard ? 'Visible on Leaderboard' : 'Hidden (Opt In)'}
-              </button>
+                {progress.showOnLeaderboard ? 'Visible on leaderboard' : 'Hidden (opt in)'}
+              </Button>
             ) : (
-              <button
-                type="button"
-                onClick={onSignIn}
-                className="min-h-[44px] px-4 py-2 rounded-xl bg-[#173D2D] text-[#F5F0E5] text-xs font-bold cursor-pointer whitespace-nowrap shrink-0"
-              >
-                Sign in to Join
-              </button>
+              <Button className="shrink-0" onClick={onSignIn}>
+                Sign in to join
+              </Button>
             )}
           </div>
 
-          <div className="rounded-3xl bg-[#FCF9F2] border border-[#173D2D]/12 overflow-hidden shadow-sm">
+          <div className="rounded-3xl bg-surface border border-border overflow-hidden shadow-sm">
             {loadingBoard ? (
-              <div className="p-8 text-center text-sm text-[#252A26]/65">
+              <div className="p-8 text-center text-sm text-muted-foreground">
                 Loading community standings...
               </div>
             ) : leaderboard.length === 0 ? (
@@ -452,40 +433,40 @@ export function ChallengesAndAchievementsView({
                 />
               </div>
             ) : (
-              <div className="divide-y divide-[#173D2D]/10">
+              <div className="divide-y divide-border">
                 {leaderboard.map((entry, idx) => {
                   const isMe = entry.uid === progress.uid;
                   return (
                     <div
                       key={entry.uid}
                       className={`px-5 py-4 flex items-center justify-between gap-4 ${
-                        isMe ? 'bg-[#DCE5D9]/45' : ''
+                        isMe ? 'bg-emerald-50' : ''
                       }`}
                     >
                       <div className="flex items-center gap-4 min-w-0">
                         <span
-                          className={`w-8 h-8 rounded-xl flex items-center justify-center font-display text-sm font-extrabold tabular-nums shrink-0 ${
+                          className={`w-9 h-9 rounded-full flex items-center justify-center text-sm font-semibold tabular-nums shrink-0 ${
                             idx === 0
-                              ? 'bg-[#C5A46D] text-[#173D2D]'
+                              ? 'bg-gold text-emerald-950'
                               : idx === 1
-                                ? 'bg-[#DCE5D9] text-[#173D2D]'
+                                ? 'bg-emerald-100 text-emerald-900'
                                 : idx === 2
-                                  ? 'bg-[#FCEEE4] text-[#D96B27]'
-                                  : 'bg-[#F5F0E5] text-[#252A26]/70'
+                                  ? 'bg-orange-100 text-orange-700'
+                                  : 'bg-muted text-muted-foreground'
                           }`}
                         >
                           {idx + 1}
                         </span>
                         <div className="min-w-0">
-                          <p className="font-display text-sm font-bold text-[#173D2D] truncate">
+                          <p className="font-medium truncate">
                             {entry.displayName} {isMe ? '(You)' : ''}
                           </p>
-                          <p className="text-xs text-[#252A26]/65 tabular-nums">
+                          <p className="text-xs text-muted-foreground tabular-nums">
                             Level {entry.level} · {entry.currentStreak}d streak
                           </p>
                         </div>
                       </div>
-                      <div className="font-display text-base font-extrabold text-[#173D2D] tabular-nums shrink-0">
+                      <div className="font-display text-lg font-medium tabular-nums shrink-0">
                         {entry.totalXp.toLocaleString()} XP
                       </div>
                     </div>

@@ -130,7 +130,7 @@ export function StudyAlarmModal({
   return (
     <AnimatePresence>
       <div
-        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0F2B1F]/65 backdrop-blur-sm overflow-y-auto"
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-emerald-950/65 backdrop-blur-sm overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="study-alarm-title"
@@ -140,19 +140,19 @@ export function StudyAlarmModal({
           animate={{ opacity: 1, y: 0 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
           transition={{ duration: 0.24 }}
-          className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl bg-[#FCF9F2] border-t-2 sm:border-2 border-[#173D2D]/15 shadow-2xl overflow-hidden sm:my-auto max-h-[92dvh] flex flex-col"
+          className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl bg-surface border-t-2 sm:border-2 border-border shadow-2xl overflow-hidden sm:my-auto max-h-[92dvh] flex flex-col"
         >
           {/* Header */}
-          <div className="bg-[#173D2D] px-4 sm:px-6 pt-3 pb-4 sm:py-5 text-[#F5F0E5] shrink-0">
+          <div className="bg-emerald-800 px-4 sm:px-6 pt-3 pb-4 sm:py-5 text-ivory shrink-0">
             <div className="sm:hidden w-10 h-1.5 rounded-full bg-white/25 mx-auto mb-3" />
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <FolioMascot mood={enabled ? 'streak' : 'happy'} size="xs" />
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-[#C5A46D]">
+                  <div className="text-[11px] font-bold text-gold">
                     Consistency Plan &amp; Alarm
                   </div>
-                  <h2 id="study-alarm-title" className="font-display text-base sm:text-xl font-extrabold leading-snug">
+                  <h2 id="study-alarm-title" className="font-display text-base sm:text-xl font-medium leading-snug">
                     Set Your Scripture Study Alarm
                   </h2>
                 </div>
@@ -161,7 +161,7 @@ export function StudyAlarmModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close alarm modal"
-                className="w-11 h-11 rounded-xl hover:bg-white/10 flex items-center justify-center text-[#F5F0E5] cursor-pointer shrink-0"
+                className="w-11 h-11 rounded-xl hover:bg-white/10 flex items-center justify-center text-ivory cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -170,16 +170,16 @@ export function StudyAlarmModal({
 
           <form onSubmit={handleSave} className="p-4 sm:p-6 pb-safe space-y-5 overflow-y-auto flex-1">
             {/* Enable Toggle + Time Preview */}
-            <div className="rounded-2xl bg-[#F5F0E5] border border-[#173D2D]/12 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="rounded-2xl bg-ivory border border-border p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="flex items-center gap-3.5">
-                <div className="w-12 h-12 rounded-2xl bg-[#FCF9F2] border border-[#173D2D]/10 flex items-center justify-center shrink-0">
+                <div className="w-12 h-12 rounded-2xl bg-surface border border-border flex items-center justify-center shrink-0">
                   <ModernAlarmIcon size={28} />
                 </div>
                 <div>
-                  <p className="font-display text-lg font-extrabold text-[#173D2D] tabular-nums">
+                  <p className="font-display text-lg font-medium text-foreground tabular-nums">
                     {formatAlarmTimeDisplay(time)}
                   </p>
-                  <p className="text-xs text-[#252A26]/75">
+                  <p className="text-xs text-muted-foreground">
                     {enabled ? `Active · ${selectedPlan.title}` : 'Alarm currently paused'}
                   </p>
                 </div>
@@ -193,10 +193,10 @@ export function StudyAlarmModal({
                   playTapSound();
                   setEnabled((v) => !v);
                 }}
-                className={`min-h-[42px] px-4 py-2 rounded-xl font-display text-xs font-extrabold border-2 transition-all cursor-pointer whitespace-nowrap ${
+                className={`min-h-[42px] px-4 py-2 rounded-xl font-display text-xs font-medium border-2 transition-all cursor-pointer whitespace-nowrap ${
                   enabled
-                    ? 'bg-[#1E7F4F] border-[#1E7F4F] text-white'
-                    : 'bg-[#FCF9F2] border-[#173D2D]/20 text-[#173D2D]'
+                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                    : 'bg-surface border-border text-foreground'
                 }`}
               >
                 {enabled ? 'Alarm Enabled' : 'Turn Alarm On'}
@@ -205,7 +205,7 @@ export function StudyAlarmModal({
 
             {/* Step 1: Choose Consistency Plan */}
             <div className="space-y-2.5">
-              <span className="text-xs font-bold text-[#173D2D]/80 block">
+              <span className="text-xs font-bold text-muted-foreground block">
                 1. Choose a Consistency Plan
               </span>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
@@ -218,26 +218,26 @@ export function StudyAlarmModal({
                       onClick={() => handleSelectPlan(plan.id)}
                       className={`p-3.5 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-start justify-between gap-2.5 ${
                         active
-                          ? 'bg-[#E5F4EC] border-[#1E7F4F] text-[#173D2D]'
-                          : 'bg-[#F5F0E5] border-[#173D2D]/12 text-[#252A26] hover:border-[#173D2D]/35'
+                          ? 'bg-emerald-50 border-emerald-600 text-foreground'
+                          : 'bg-ivory border-border text-foreground hover:border-border'
                       }`}
                     >
                       <div className="space-y-0.5">
-                        <div className="text-[11px] font-bold text-[#A68449]">
+                        <div className="text-[11px] font-bold text-gold-deep">
                           {plan.cadenceLabel}
                         </div>
-                        <p className="font-display text-sm font-extrabold text-[#173D2D]">
+                        <p className="font-display text-sm font-medium text-foreground">
                           {plan.title}
                         </p>
-                        <p className="text-xs text-[#252A26]/75 leading-relaxed">
+                        <p className="text-xs text-muted-foreground leading-relaxed">
                           {plan.description}
                         </p>
                       </div>
                       <div
                         className={`w-5 h-5 rounded-full border-2 flex items-center justify-center shrink-0 mt-0.5 ${
                           active
-                            ? 'bg-[#1E7F4F] border-[#1E7F4F] text-white'
-                            : 'border-[#173D2D]/25'
+                            ? 'bg-emerald-600 border-emerald-600 text-white'
+                            : 'border-border'
                         }`}
                       >
                         {active && <Check className="w-3 h-3 stroke-[3]" />}
@@ -251,7 +251,7 @@ export function StudyAlarmModal({
             {/* Step 2: Select Time & Days */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4">
               <label className="sm:col-span-5 block space-y-1.5">
-                <span className="text-xs font-bold text-[#173D2D]/80 block">
+                <span className="text-xs font-bold text-muted-foreground block">
                   2. Selected Alarm Time
                 </span>
                 <input
@@ -261,12 +261,12 @@ export function StudyAlarmModal({
                     setTime(e.target.value);
                     setEnabled(true);
                   }}
-                  className="w-full min-h-[48px] rounded-xl bg-[#F5F0E5] border-2 border-[#173D2D]/20 px-4 font-display text-lg font-extrabold text-[#173D2D] tabular-nums"
+                  className="w-full min-h-[48px] rounded-xl bg-ivory border-2 border-border px-4 font-display text-lg font-medium text-foreground tabular-nums"
                 />
               </label>
 
               <label className="sm:col-span-7 block space-y-1.5">
-                <span className="text-xs font-bold text-[#173D2D]/80 block">
+                <span className="text-xs font-bold text-muted-foreground block">
                   Alarm Reminder Note
                 </span>
                 <input
@@ -275,14 +275,14 @@ export function StudyAlarmModal({
                   value={label}
                   onChange={(e) => setLabel(e.target.value)}
                   placeholder="e.g. Morning Psalms & Parables"
-                  className="w-full min-h-[48px] rounded-xl bg-[#F5F0E5] border border-[#173D2D]/20 px-3.5 text-sm text-[#252A26]"
+                  className="w-full min-h-[48px] rounded-xl bg-ivory border border-border px-3.5 text-sm text-foreground"
                 />
               </label>
             </div>
 
             {/* Days of Week Selector */}
             <div className="space-y-2">
-              <span className="text-xs font-bold text-[#173D2D]/80 block">
+              <span className="text-xs font-bold text-muted-foreground block">
                 Repeat on Selected Days
               </span>
               <div className="grid grid-cols-7 gap-1 sm:gap-1.5">
@@ -293,10 +293,10 @@ export function StudyAlarmModal({
                       key={d.idx}
                       type="button"
                       onClick={() => toggleDay(d.idx)}
-                      className={`min-h-[44px] rounded-xl text-[11px] sm:text-xs font-extrabold border-2 transition-all cursor-pointer px-0.5 ${
+                      className={`min-h-[44px] rounded-xl text-[11px] sm:text-xs font-medium border-2 transition-all cursor-pointer px-0.5 ${
                         active
-                          ? 'bg-[#173D2D] border-[#173D2D] text-[#F5F0E5]'
-                          : 'bg-[#F5F0E5] border-[#173D2D]/15 text-[#252A26]/70 hover:border-[#173D2D]/40'
+                          ? 'bg-emerald-800 border-border text-ivory'
+                          : 'bg-ivory border-border text-muted-foreground hover:border-border'
                       }`}
                     >
                       <span className="sm:hidden">{d.short.slice(0, 2)}</span>
@@ -308,24 +308,24 @@ export function StudyAlarmModal({
             </div>
 
             {/* Step 3: Accept Alert & Sound Permissions */}
-            <div className="rounded-2xl bg-[#DCE5D9]/65 border border-[#173D2D]/15 p-4 space-y-3">
+            <div className="rounded-2xl bg-emerald-100/65 border border-border p-4 space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-2 sm:gap-3">
                 <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#173D2D]">
+                  <div className="flex items-center gap-2 text-xs font-medium text-foreground">
                     <ModernSparklesIcon size={16} />
                     <span>Alarm Ring & Notification Permissions</span>
                   </div>
-                  <p className="text-xs text-[#252A26]/80 leading-relaxed">
+                  <p className="text-xs text-muted-foreground leading-relaxed">
                     Accept alert permissions so GRAPHĒ can ring audibly and notify you when your scheduled study time arrives.
                   </p>
                 </div>
                 <span
-                  className={`text-[11px] font-extrabold whitespace-nowrap px-2.5 py-1 rounded-lg ${
+                  className={`text-[11px] font-medium whitespace-nowrap px-2.5 py-1 rounded-lg ${
                     permissionState === 'granted'
-                      ? 'bg-[#E5F4EC] text-[#1E7F4F]'
+                      ? 'bg-emerald-50 text-emerald-700'
                       : permissionState === 'denied'
-                        ? 'bg-[#FBEAEA] text-[#C63D3D]'
-                        : 'bg-[#FCF9F2] text-[#173D2D]'
+                        ? 'bg-red-50 text-red-600'
+                        : 'bg-surface text-foreground'
                   }`}
                 >
                   {permissionState === 'granted'
@@ -342,9 +342,9 @@ export function StudyAlarmModal({
                 <button
                   type="button"
                   onClick={handleAcceptPermissions}
-                  className="min-h-[42px] px-4 py-2 rounded-xl bg-[#173D2D] hover:bg-[#235741] text-[#F5F0E5] text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors"
+                  className="min-h-[42px] px-4 py-2 rounded-xl bg-emerald-800 hover:bg-emerald-700 text-ivory text-xs font-bold inline-flex items-center gap-2 cursor-pointer transition-colors"
                 >
-                  <Bell className="w-4 h-4 text-[#C5A46D]" />
+                  <Bell className="w-4 h-4 text-gold" />
                   <span>
                     {permissionState === 'granted' && audioUnlocked
                       ? 'Permissions Active · Test Chime'
@@ -366,9 +366,9 @@ export function StudyAlarmModal({
                         label: label.trim() || selectedPlan.title,
                       });
                     }}
-                    className="min-h-[42px] px-3.5 py-2 rounded-xl bg-[#FCF9F2] border border-[#173D2D]/20 hover:border-[#173D2D]/45 text-xs font-bold text-[#173D2D] inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+                    className="min-h-[42px] px-3.5 py-2 rounded-xl bg-surface border border-border hover:border-border text-xs font-bold text-foreground inline-flex items-center gap-1.5 cursor-pointer transition-colors"
                   >
-                    <Volume2 className="w-4 h-4 text-[#D96B27]" />
+                    <Volume2 className="w-4 h-4 text-orange-500" />
                     <span>Test Full Alarm Ring</span>
                   </button>
                 )}
@@ -379,14 +379,14 @@ export function StudyAlarmModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="min-h-[46px] px-5 rounded-2xl bg-[#F5F0E5] border border-[#173D2D]/20 text-[#173D2D] font-display text-sm font-bold cursor-pointer"
+                className="min-h-[46px] px-5 rounded-2xl bg-ivory border border-border text-foreground font-display text-sm font-bold cursor-pointer"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className="flex-1 sm:flex-initial min-h-[46px] px-7 rounded-2xl bg-[#C5A46D] hover:bg-[#D2B37E] disabled:opacity-45 text-[#173D2D] font-display font-extrabold text-base border-b-4 border-[#97763E] transition-all cursor-pointer"
+                className="flex-1 sm:flex-initial min-h-[46px] px-7 rounded-2xl bg-gold hover:bg-gold disabled:opacity-45 text-foreground font-display font-medium text-base border-gold-deep transition-all cursor-pointer"
               >
                 {saving ? 'Saving Alarm...' : 'Save Consistency Alarm'}
               </button>

@@ -43,9 +43,9 @@ const BANNER_TEMPLATES: BannerTemplate[] = [
     textHex: '#F5F0E5',
     mutedHex: '#DCE5D9',
     cardBgClass: 'bg-gradient-to-br from-[#173D2D] via-[#1C4A36] to-[#0F2B1F]',
-    cardBorderClass: 'border-[#C5A46D]',
-    textClass: 'text-[#F5F0E5]',
-    mutedClass: 'text-[#C5A46D]',
+    cardBorderClass: 'border-gold',
+    textClass: 'text-ivory',
+    mutedClass: 'text-gold',
     logoVariant: 'light',
   },
   {
@@ -56,9 +56,9 @@ const BANNER_TEMPLATES: BannerTemplate[] = [
     textHex: '#173D2D',
     mutedHex: '#A68449',
     cardBgClass: 'bg-gradient-to-br from-[#FCF9F2] to-[#EFE6D2]',
-    cardBorderClass: 'border-[#173D2D]/30',
-    textClass: 'text-[#173D2D]',
-    mutedClass: 'text-[#A68449]',
+    cardBorderClass: 'border-border',
+    textClass: 'text-foreground',
+    mutedClass: 'text-gold-deep',
     logoVariant: 'dark',
   },
   {
@@ -69,9 +69,9 @@ const BANNER_TEMPLATES: BannerTemplate[] = [
     textHex: '#F5F0E5',
     mutedHex: '#B9D6DF',
     cardBgClass: 'bg-gradient-to-br from-[#1B424E] via-[#15343E] to-[#0E232A]',
-    cardBorderClass: 'border-[#E0BE7D]/80',
-    textClass: 'text-[#F5F0E5]',
-    mutedClass: 'text-[#E0BE7D]',
+    cardBorderClass: 'border-gold/80',
+    textClass: 'text-ivory',
+    mutedClass: 'text-gold',
     logoVariant: 'light',
   },
   {
@@ -82,9 +82,9 @@ const BANNER_TEMPLATES: BannerTemplate[] = [
     textHex: '#173D2D',
     mutedHex: '#252A26',
     cardBgClass: 'bg-gradient-to-br from-[#DFC38D] via-[#C5A46D] to-[#B08D54]',
-    cardBorderClass: 'border-[#173D2D]',
-    textClass: 'text-[#173D2D]',
-    mutedClass: 'text-[#0F2B1F]',
+    cardBorderClass: 'border-border',
+    textClass: 'text-foreground',
+    mutedClass: 'text-emerald-950',
     logoVariant: 'dark',
   },
 ];
@@ -259,7 +259,7 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
   return (
     <AnimatePresence>
       <div
-        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0F2B1F]/70 backdrop-blur-sm overflow-y-auto"
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-emerald-950/70 backdrop-blur-sm overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="verse-banner-title"
@@ -269,15 +269,15 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
           animate={{ opacity: 1, y: 0 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
           transition={{ duration: 0.24 }}
-          className="w-full sm:max-w-3xl rounded-t-3xl sm:rounded-3xl bg-[#FCF9F2] border-t-2 sm:border-2 border-[#173D2D]/15 shadow-2xl overflow-hidden sm:my-auto max-h-[92dvh] flex flex-col"
+          className="w-full sm:max-w-3xl rounded-t-3xl sm:rounded-3xl bg-surface border-t-2 sm:border-2 border-border shadow-2xl overflow-hidden sm:my-auto max-h-[92dvh] flex flex-col"
         >
           {/* Header */}
-          <div className="px-4 sm:px-6 pt-3 pb-3.5 sm:py-4 border-b border-[#173D2D]/10 shrink-0">
-            <div className="sm:hidden w-10 h-1.5 rounded-full bg-[#173D2D]/20 mx-auto mb-2.5" />
+          <div className="px-4 sm:px-6 pt-3 pb-3.5 sm:py-4 border-b border-border shrink-0">
+            <div className="sm:hidden w-10 h-1.5 rounded-full bg-emerald-800/20 mx-auto mb-2.5" />
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-2.5 min-w-0">
                 <ModernScrollIcon size={22} />
-                <h2 id="verse-banner-title" className="font-display text-base sm:text-lg font-extrabold text-[#173D2D] truncate">
+                <h2 id="verse-banner-title" className="font-display text-base sm:text-lg font-medium text-foreground truncate">
                   Bible Verse Banner Studio
                 </h2>
               </div>
@@ -285,7 +285,7 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
                 type="button"
                 onClick={onClose}
                 aria-label="Close banner studio"
-                className="w-11 h-11 rounded-xl hover:bg-[#DCE5D9]/50 flex items-center justify-center text-[#173D2D] cursor-pointer shrink-0"
+                className="w-11 h-11 rounded-xl hover:bg-emerald-100/50 flex items-center justify-center text-foreground cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -305,7 +305,7 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
                 <div className="flex items-center justify-between gap-3">
                   <GrapheLogo size="sm" variant={template.logoVariant} />
                   {versionCode && (
-                    <span className={`font-display text-xs font-extrabold tracking-widest uppercase ${template.mutedClass}`}>
+                    <span className={`font-display text-xs font-medium tracking-widest uppercase ${template.mutedClass}`}>
                       {versionCode}
                     </span>
                   )}
@@ -319,7 +319,7 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
                   >
                     “{verseText.trim() || 'Enter a Scripture verse below'}”
                   </blockquote>
-                  <p className={`font-display text-xs sm:text-sm font-extrabold ${template.mutedClass}`}>
+                  <p className={`font-display text-xs sm:text-sm font-medium ${template.mutedClass}`}>
                     — {formattedRef}
                   </p>
                 </div>
@@ -333,7 +333,7 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
             {/* Template & Aspect Controls */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-4 items-end">
               <div className="sm:col-span-8 space-y-1.5">
-                <span className="text-xs font-bold text-[#173D2D]/80 block">Banner Style</span>
+                <span className="text-xs font-bold text-muted-foreground block">Banner Style</span>
                 <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
                   {BANNER_TEMPLATES.map((t) => (
                     <button
@@ -345,8 +345,8 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
                       }}
                       className={`min-h-[40px] px-3 py-1.5 rounded-xl border-2 text-xs font-bold flex items-center gap-2 cursor-pointer transition-all ${
                         templateId === t.id
-                          ? 'border-[#173D2D] bg-[#DCE5D9]/60 text-[#173D2D]'
-                          : 'border-[#173D2D]/15 bg-[#F5F0E5] text-[#252A26]'
+                          ? 'border-border bg-emerald-100/60 text-foreground'
+                          : 'border-border bg-ivory text-foreground'
                       }`}
                     >
                       <span
@@ -360,7 +360,7 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
               </div>
 
               <div className="sm:col-span-4 space-y-1.5">
-                <span className="text-xs font-bold text-[#173D2D]/80 block">Size</span>
+                <span className="text-xs font-bold text-muted-foreground block">Size</span>
                 <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
@@ -370,8 +370,8 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
                     }}
                     className={`min-h-[40px] rounded-xl text-xs font-bold border-2 cursor-pointer ${
                       format === 'wide'
-                        ? 'bg-[#173D2D] border-[#173D2D] text-[#F5F0E5]'
-                        : 'bg-[#F5F0E5] border-[#173D2D]/15 text-[#173D2D]'
+                        ? 'bg-emerald-800 border-border text-ivory'
+                        : 'bg-ivory border-border text-foreground'
                     }`}
                   >
                     Wide 16:9
@@ -384,8 +384,8 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
                     }}
                     className={`min-h-[40px] rounded-xl text-xs font-bold border-2 cursor-pointer ${
                       format === 'square'
-                        ? 'bg-[#173D2D] border-[#173D2D] text-[#F5F0E5]'
-                        : 'bg-[#F5F0E5] border-[#173D2D]/15 text-[#173D2D]'
+                        ? 'bg-emerald-800 border-border text-ivory'
+                        : 'bg-ivory border-border text-foreground'
                     }`}
                   >
                     Square 1:1
@@ -397,33 +397,33 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
             {/* Verse Text, Reference & Translation Tag */}
             <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
               <label className="sm:col-span-12 block space-y-1">
-                <span className="text-xs font-bold text-[#173D2D]/80">Verse Text (customize or paste from your Bible)</span>
+                <span className="text-xs font-bold text-muted-foreground">Verse Text (customize or paste from your Bible)</span>
                 <textarea
                   rows={2}
                   maxLength={360}
                   value={verseText}
                   onChange={(e) => setVerseText(e.target.value)}
-                  className="w-full rounded-xl bg-[#F5F0E5] border border-[#173D2D]/20 px-3.5 py-2.5 text-sm text-[#252A26]"
+                  className="w-full rounded-xl bg-ivory border border-border px-3.5 py-2.5 text-sm text-foreground"
                 />
               </label>
 
               <label className="sm:col-span-7 block space-y-1">
-                <span className="text-xs font-bold text-[#173D2D]/80">Reference</span>
+                <span className="text-xs font-bold text-muted-foreground">Reference</span>
                 <input
                   type="text"
                   maxLength={60}
                   value={reference}
                   onChange={(e) => setReference(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl bg-[#F5F0E5] border border-[#173D2D]/20 px-3.5 text-sm text-[#252A26]"
+                  className="w-full min-h-[42px] rounded-xl bg-ivory border border-border px-3.5 text-sm text-foreground"
                 />
               </label>
 
               <label className="sm:col-span-5 block space-y-1">
-                <span className="text-xs font-bold text-[#173D2D]/80">Translation Label</span>
+                <span className="text-xs font-bold text-muted-foreground">Translation Label</span>
                 <select
                   value={versionCode}
                   onChange={(e) => setVersionCode(e.target.value)}
-                  className="w-full min-h-[42px] rounded-xl bg-[#F5F0E5] border border-[#173D2D]/20 px-3.5 text-sm font-bold text-[#173D2D]"
+                  className="w-full min-h-[42px] rounded-xl bg-ivory border border-border px-3.5 text-sm font-bold text-foreground"
                 >
                   {VERSION_BADGES.map((code) => (
                     <option key={code} value={code}>
@@ -439,25 +439,25 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
               <button
                 type="button"
                 onClick={handleDownloadPng}
-                className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#173D2D] hover:bg-[#235741] text-[#F5F0E5] font-display text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-ivory font-display text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
-                <Download className="w-4 h-4 text-[#C5A46D]" />
+                <Download className="w-4 h-4 text-gold" />
                 <span>Download Banner PNG</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleCopyCaption}
-                className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#F5F0E5] hover:bg-[#DCE5D9]/60 border border-[#173D2D]/20 text-[#173D2D] font-display text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-ivory hover:bg-emerald-100/60 border border-border text-foreground font-display text-sm font-bold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
-                {copied ? <Check className="w-4 h-4 text-[#1E7F4F]" /> : <Copy className="w-4 h-4" />}
+                {copied ? <Check className="w-4 h-4 text-emerald-700" /> : <Copy className="w-4 h-4" />}
                 <span>{copied ? 'Copied!' : 'Copy Verse'}</span>
               </button>
 
               <button
                 type="button"
                 onClick={handleNativeShare}
-                className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-[#C5A46D] hover:bg-[#D2B37E] text-[#173D2D] font-display text-sm font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
+                className="min-h-[46px] px-4 py-2.5 rounded-2xl bg-gold hover:bg-gold text-foreground font-display text-sm font-medium inline-flex items-center justify-center gap-2 cursor-pointer transition-colors"
               >
                 <Share2 className="w-4 h-4" />
                 <span>Share Banner</span>
@@ -469,7 +469,7 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
                 href={xHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[40px] rounded-xl bg-[#FCF9F2] border border-[#173D2D]/18 hover:border-[#173D2D] text-xs font-bold text-[#173D2D] flex items-center justify-center transition-colors"
+                className="min-h-[40px] rounded-xl bg-surface border border-border hover:border-border text-xs font-bold text-foreground flex items-center justify-center transition-colors"
               >
                 Post on X
               </a>
@@ -477,7 +477,7 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
                 href={whatsappHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[40px] rounded-xl bg-[#FCF9F2] border border-[#173D2D]/18 hover:border-[#173D2D] text-xs font-bold text-[#173D2D] flex items-center justify-center transition-colors"
+                className="min-h-[40px] rounded-xl bg-surface border border-border hover:border-border text-xs font-bold text-foreground flex items-center justify-center transition-colors"
               >
                 WhatsApp
               </a>
@@ -485,7 +485,7 @@ export function VerseBannerModal({ open, initialVerse, onClose }: VerseBannerMod
                 href={facebookHref}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[40px] rounded-xl bg-[#FCF9F2] border border-[#173D2D]/18 hover:border-[#173D2D] text-xs font-bold text-[#173D2D] flex items-center justify-center transition-colors"
+                className="min-h-[40px] rounded-xl bg-surface border border-border hover:border-border text-xs font-bold text-foreground flex items-center justify-center transition-colors"
               >
                 Facebook
               </a>
