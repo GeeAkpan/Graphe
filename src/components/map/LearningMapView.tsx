@@ -8,9 +8,11 @@ import { motion, useReducedMotion } from 'motion/react';
 import type { UserProgress } from '../../services/progressService';
 import {
   JOURNEYS,
+  LEARNING_LEVELS,
   getJourneyById,
   getNextLessonForJourney,
   isLessonUnlocked,
+  type LearningLevelId,
   type Lesson,
 } from '../../shared/curriculum';
 import { playTapSound } from '../../utils/sound';
@@ -43,8 +45,16 @@ export function LearningMapView({
 }: LearningMapViewProps) {
   const prefersReducedMotion = useReducedMotion();
   const [lockedNotice, setLockedNotice] = useState<string | null>(null);
+  const [levelFilter, setLevelFilter] = useState<'all' | LearningLevelId>('all');
 
-  const activeJourney = getJourneyById(progress.activeJourneyId) ?? JOURNEYS[0];
+  const visibleJourneys =
+    levelFilter === 'all' ? JOURNEYS : JOURNEYS.filter((j) => j.level === levelFilter);
+  const activeJourney =
+    visibleJourneys.find((j) => j.id === progress.activeJourneyId) ??
+    getJourneyById(progress.activeJourneyId) ??
+    JOURNEYS[0];
+  const activeLevelMeta =
+    LEARNING_LEVELS.find((lvl) => lvl.id === activeJourney.level) ?? LEARNING_LEVELS[0];
   const allLessons = activeJourney.units.flatMap((u) => u.lessons);
   const completedCount = allLessons.filter((l) =>
     progress.completedLessonIds.includes(l.id),
@@ -79,9 +89,58 @@ export function LearningMapView({
 
   return (
     <div className="space-y-6 pb-10">
+      {/* 3 Learning Levels Explorer (Discover · Understand · Deepen) */}
+      <div className="rounded-3xl bg-surface border border-border p-4 sm:p-5 space-y-3">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-deep">
+              Bible Learning Levels
+            </p>
+            <p className="text-xs sm:text-sm text-muted-foreground">
+              Explore any depth freely—start where you are and grow at your own pace.
+            </p>
+          </div>
+          <div className="inline-flex items-center gap-1 p-1 rounded-full bg-muted self-start">
+            <button
+              type="button"
+              onClick={() => {
+                playTapSound();
+                setLevelFilter('all');
+              }}
+              className={`min-h-[34px] px-3 rounded-full text-xs font-medium cursor-pointer transition-colors ${
+                levelFilter === 'all'
+                  ? 'bg-surface text-foreground shadow-sm'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              All Levels
+            </button>
+            {LEARNING_LEVELS.map((lvl) => (
+              <button
+                key={lvl.id}
+                type="button"
+                onClick={() => {
+                  playTapSound();
+                  setLevelFilter(lvl.id);
+                  const firstMatch = JOURNEYS.find((j) => j.level === lvl.id);
+                  if (firstMatch) onSelectJourney(firstMatch.id);
+                }}
+                className={`min-h-[34px] px-3 rounded-full text-xs font-medium cursor-pointer transition-colors whitespace-nowrap ${
+                  levelFilter === lvl.id
+                    ? 'bg-emerald-800 text-ivory shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                }`}
+              >
+                L{lvl.levelNumber} · {lvl.title}
+              </button>
+            ))}
+          </div>
+        </div>
+      </div>
+
       {/* Journey Switcher Tabs */}
       <div className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-1">
-        {JOURNEYS.map((journey) => {
+        {visibleJourneys.map((journey) => {
           const selected = journey.id === activeJourney.id;
           const jLessons = journey.units.flatMap((u) => u.lessons);
           const jDone = jLessons.filter((l) =>
@@ -128,6 +187,9 @@ export function LearningMapView({
           <div className="absolute inset-0 bg-linear-to-t from-black/80 via-black/35 to-transparent" />
           <div className="relative h-full flex flex-col justify-end p-5 sm:p-8 text-white gap-2">
             <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
+              <span className="rounded-full bg-white/15 backdrop-blur-sm px-2.5 py-0.5 font-semibold text-[#E4C98F]">
+                Level {activeLevelMeta.levelNumber} · {activeLevelMeta.title}
+              </span>
               <span>{activeJourney.subtitle}</span>
               <span aria-hidden="true">·</span>
               <span className="tabular-nums">

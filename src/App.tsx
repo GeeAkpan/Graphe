@@ -8,7 +8,6 @@ import { MotionConfig } from 'motion/react';
 import { GrapheLogo } from './components/brand/GrapheLogo';
 import { Button } from '@/components/wensity/button';
 import { BibleLibraryView } from './components/bible/BibleLibraryView';
-import { ChallengesAndAchievementsView } from './components/challenges/ChallengesAndAchievementsView';
 import { AnimatedNumber } from './components/common/AnimatedNumber';
 import { OfflineIndicator } from './components/common/OfflineIndicator';
 import { PWAInstallButton } from './components/common/PWAInstallButton';
@@ -19,28 +18,55 @@ import {
   ModernCompassIcon,
   ModernHomeIcon,
   ModernStreakIcon,
-  ModernTrophyIcon,
+  ModernUsersIcon,
   ModernXpIcon,
 } from './components/icons/GrapheIcons';
-import { LessonEngine, type LessonAnswerRecord } from './components/lesson/LessonEngine';
+import {
+  LessonEngine,
+  type LessonCompletionPayload,
+} from './components/lesson/LessonEngine';
 import { LearningMapView } from './components/map/LearningMapView';
+import { ScriptureMemoryPractice } from './components/memory/ScriptureMemoryPractice';
 import { AlarmRingingModal } from './components/modals/AlarmRingingModal';
+import { AskGrapheDrawer, type AskGraphePayload } from './components/modals/AskGrapheDrawer';
 import { BibleGoalsModal } from './components/modals/BibleGoalsModal';
 import { CelebrationModal, type CelebrationPayload } from './components/modals/CelebrationModal';
 import { ShareProgressModal } from './components/modals/ShareProgressModal';
 import { StudyAlarmModal } from './components/modals/StudyAlarmModal';
 import { VerseBannerModal, type VerseBannerPayload } from './components/modals/VerseBannerModal';
+import {
+  ProfileWorkspaceView,
+  type ProfileSubTab,
+} from './components/profile/ProfileWorkspaceView';
 import { auth, googleProvider, testFirestoreConnection } from './lib/firebase';
 import {
+  deleteJournalEntry,
+  loadLocalJournalEntries,
+  loadUserJournalEntries,
+  saveJournalEntry,
+  type JournalEntry,
+} from './services/journalService';
+import {
+  getDueMemoryCards,
+  gradeMemoryCard,
+  loadMemoryCards,
+  removeMemoryCard,
+  upsertMemoryCard,
+  type MemoryCard,
+} from './services/memoryService';
+import {
   createGuestProgress,
+  evaluateDateRollover,
   getLocalDateKey,
   getWeekStartKey,
   loadOrCreateUserProgress,
   persistRewardedActivity,
   saveGuestBibleGoals,
   saveGuestBooksRead,
+  saveGuestProgress,
   saveGuestStudyAlarm,
   updateUserPreferences,
+  type StreakRolloverNotice,
   type UserProgress,
 } from './services/progressService';
 import {
@@ -48,6 +74,7 @@ import {
   loadVerseAnnotations,
   upsertVerseAnnotation,
 } from './services/verseAnnotationService';
+import { parseScriptureReference } from './shared/bibleCanon';
 import type { BibleVersionId } from './shared/bibleVersions';
 import {
   DEFAULT_STUDY_ALARM,
@@ -60,7 +87,7 @@ import {
 import type { HighlightColor, VerseAnnotation } from './shared/verseAnnotations';
 import { playTapSound } from './utils/sound';
 
-type AppTab = 'home' | 'map' | 'bibles' | 'challenges';
+type AppTab = 'home' | 'map' | 'bibles' | 'profile';
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -107,7 +134,24 @@ class AppErrorBoundary extends Component<{ children: ReactNode }, ErrorBoundaryS
 function GrapheApp() {
   const [user, setUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(false);
-  const [progress, setProgress] = useState<UserProgress>(() => createGuestProgress());
+  const [initialGuestEval] = useState(() => evaluateDateRollover(createGuestProgress()));
+  const [progress, setProgress] = useState<UserProgress>(() => initialGuestEval.normalized);
+  const [rolloverNotice, setRolloverNotice] = useState<StreakRolloverNotice | null>(
+    () => initialGuestEval.notice,
+  );
+  const [journalEntries, setJournalEntries] = useState<JournalEntry[]>(() =>
+    loadLocalJournalEntries(),
+  );
+  const [memoryCards, setMemoryCards] = useState<MemoryCard[]>(() => loadMemoryCards());
+  const [activeMemorySession, setActiveMemorySession] = useState<MemoryCard[] | null>(null);
+  const [askGraphePassage, setAskGraphePassage] = useState<AskGraphePayload | null>(null);
+  const [profileSubTab, setProfileSubTab] = useState<ProfileSubTab>('journal');
+  const [bibleJumpTarget, setBibleJumpTarget] = useState<{
+    bookId: string;
+    chapter: number;
+    verse?: number;
+    nonce: number;
+  } | null>(null);
   const [activeTab, setActiveTab] = useState<AppTab>('home');
   const [activeLessonId, setActiveLessonId] = useState<string | null>(null);
   const [celebration, setCelebration] = useState<CelebrationPayload | null>(null);
@@ -137,19 +181,25 @@ function GrapheApp() {
       setUser(firebaseUser);
       if (firebaseUser) {
         try {
-          const [loaded, loadedAnnotations] = await Promise.all([
+          const [loadedResult, loadedAnnotations, loadedJournal] = await Promise.all([
             loadOrCreateUserProgress(firebaseUser),
             loadVerseAnnotations(firebaseUser.uid),
+            loadUserJournalEntries(firebaseUser.uid),
           ]);
-          setProgress(loaded);
+          setProgress(loadedResult.progress);
+          setRolloverNotice(loadedResult.rolloverNotice);
           setVerseAnnotations(loadedAnnotations);
+          setJournalEntries(loadedJournal);
           setAuthNotice(null);
         } catch (err) {
           console.error('Failed loading user progress:', err);
         }
       } else {
-        setProgress(createGuestProgress());
+        const evaluated = evaluateDateRollover(createGuestProgress());
+        setProgress(evaluated.normalized);
+        setRolloverNotice(evaluated.notice);
         setVerseAnnotations(loadGuestVerseAnnotations());
+        setJournalEntries(loadLocalJournalEntries());
       }
       setAuthReady(true);
     });
@@ -241,21 +291,33 @@ function GrapheApp() {
   };
 
   const handleUpdateGoal = async (dailyGoalXp: number) => {
-    setProgress((prev) => ({ ...prev, dailyGoalXp, onboardingCompleted: true }));
+    setProgress((prev) => {
+      const next = { ...prev, dailyGoalXp, onboardingCompleted: true };
+      if (!user) saveGuestProgress(next);
+      return next;
+    });
     if (user) {
       await updateUserPreferences(user.uid, { dailyGoalXp, onboardingCompleted: true }, progress);
     }
   };
 
   const handleSelectJourney = async (journeyId: string) => {
-    setProgress((prev) => ({ ...prev, activeJourneyId: journeyId }));
+    setProgress((prev) => {
+      const next = { ...prev, activeJourneyId: journeyId };
+      if (!user) saveGuestProgress(next);
+      return next;
+    });
     if (user) {
       await updateUserPreferences(user.uid, { activeJourneyId: journeyId }, progress);
     }
   };
 
   const handleToggleLeaderboard = async (enabled: boolean) => {
-    setProgress((prev) => ({ ...prev, showOnLeaderboard: enabled }));
+    setProgress((prev) => {
+      const next = { ...prev, showOnLeaderboard: enabled };
+      if (!user) saveGuestProgress(next);
+      return next;
+    });
     if (user) {
       await updateUserPreferences(user.uid, { showOnLeaderboard: enabled }, progress);
     }
@@ -269,14 +331,18 @@ function GrapheApp() {
   }) => {
     saveGuestBibleGoals(payload.bibleGoals);
     saveGuestBooksRead(payload.booksRead);
-    setProgress((prev) => ({
-      ...prev,
-      bibleGoals: payload.bibleGoals,
-      booksRead: payload.booksRead,
-      dailyGoalXp: payload.dailyGoalXp,
-      activeJourneyId: payload.recommendedJourneyId,
-      onboardingCompleted: true,
-    }));
+    setProgress((prev) => {
+      const next = {
+        ...prev,
+        bibleGoals: payload.bibleGoals,
+        booksRead: payload.booksRead,
+        dailyGoalXp: payload.dailyGoalXp,
+        activeJourneyId: payload.recommendedJourneyId,
+        onboardingCompleted: true,
+      };
+      if (!user) saveGuestProgress(next);
+      return next;
+    });
     if (user) {
       await updateUserPreferences(
         user.uid,
@@ -295,9 +361,30 @@ function GrapheApp() {
   const handleSaveStudyAlarm = async (alarm: StudyAlarmConfig) => {
     saveGuestStudyAlarm(alarm);
     setSnoozeUntilMs(null);
-    setProgress((prev) => ({ ...prev, studyAlarm: alarm }));
+    setProgress((prev) => {
+      const next = { ...prev, studyAlarm: alarm };
+      if (!user) saveGuestProgress(next);
+      return next;
+    });
     if (user) {
       await updateUserPreferences(user.uid, { studyAlarm: alarm }, progress);
+    }
+  };
+
+  const handleOpenBibleLocation = (bookId: string, chapter: number, verse?: number) => {
+    setActiveLessonId(null);
+    setBibleJumpTarget({ bookId, chapter, verse, nonce: Date.now() });
+    setActiveTab('bibles');
+  };
+
+  const handleOpenPassageReference = (reference: string) => {
+    const primaryRef = reference.split('·')[0].split(',')[0].trim();
+    const parsed = parseScriptureReference(primaryRef);
+    if (parsed) {
+      handleOpenBibleLocation(parsed.bookId, parsed.chapter, parsed.verse);
+    } else {
+      setActiveLessonId(null);
+      setActiveTab('bibles');
     }
   };
 
@@ -326,7 +413,7 @@ function GrapheApp() {
     setVerseAnnotations(nextMap);
   };
 
-  const handleCompleteLesson = async (answers: LessonAnswerRecord) => {
+  const handleCompleteLesson = async (payload: LessonCompletionPayload) => {
     if (!activeLessonId) return;
     const lesson = getLessonById(activeLessonId);
     if (!lesson) return;
@@ -337,7 +424,7 @@ function GrapheApp() {
       headers,
       body: JSON.stringify({
         lessonId: lesson.id,
-        answers,
+        answers: payload.answers,
         completedLessonIds: progress.completedLessonIds,
       }),
     });
@@ -364,12 +451,31 @@ function GrapheApp() {
       completedLessonId: data.passed ? lesson.id : undefined,
     });
 
+    let reflectionSaved = false;
+    if (payload.reflectionNote || payload.prayerNote) {
+      const updatedEntries = await saveJournalEntry({
+        uid: user?.uid ?? null,
+        entry: {
+          dateKey: todayDateKey,
+          reference: lesson.scriptureFocus,
+          title: lesson.title,
+          reflection: payload.reflectionNote ?? '',
+          prayer: payload.prayerNote,
+          lessonId: lesson.id,
+        },
+        currentEntries: journalEntries,
+      });
+      setJournalEntries(updatedEntries);
+      reflectionSaved = true;
+    }
+
     setProgress(persisted.nextProgress);
+    setRolloverNotice(null);
     setActiveLessonId(null);
 
     setCelebration({
       kind: 'lesson',
-      title: data.alreadyCompleted ? 'Great Practice!' : 'Lesson Complete!',
+      title: data.alreadyCompleted ? 'Meaningful Review!' : 'Word Journey Complete',
       subtitle: `${lesson.title} · ${lesson.scriptureFocus}`,
       xpEarned: persisted.totalXpGained,
       accuracy: data.accuracy,
@@ -380,7 +486,81 @@ function GrapheApp() {
       newTotalXp: persisted.nextProgress.totalXp,
       currentStreak: persisted.nextProgress.currentStreak,
       streakIncreased: persisted.streakIncreased,
+      earnedShield: persisted.earnedShield,
       journeyCompleted: persisted.journeyCompleted,
+      keyTruth: payload.keyTruth,
+      reflectionSaved,
+    });
+  };
+
+  const handleCompleteBibleChapter = async (params: {
+    bookId: string;
+    bookName: string;
+    chapter: number;
+    totalChapters: number;
+  }) => {
+    const headers = await getBearerHeaders();
+    const res = await fetch('/api/rewards/complete-chapter', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        bookId: params.bookId,
+        chapter: params.chapter,
+        chaptersRead: progress.chaptersRead ?? [],
+      }),
+    });
+    if (!res.ok) return;
+
+    const data = (await res.json()) as {
+      claimId: string;
+      chapterKey: string;
+      bookId: string;
+      bookName: string;
+      chapter: number;
+      xpAwarded: number;
+      alreadyCompleted: boolean;
+      receiptSignature?: string;
+    };
+
+    const nextChaptersPreview = new Set([...(progress.chaptersRead ?? []), data.chapterKey]);
+    const readInBook = Array.from(nextChaptersPreview).filter((k) =>
+      k.startsWith(`${params.bookId}-`),
+    ).length;
+    const finishedEntireBook = readInBook >= params.totalChapters;
+
+    const persisted = await persistRewardedActivity({
+      user,
+      current: progress,
+      claimId: data.claimId,
+      activityType: 'bible_chapter',
+      activityId: data.chapterKey,
+      xpAwarded: data.xpAwarded,
+      receiptSignature: data.receiptSignature,
+      completedChapterKey: data.chapterKey,
+      completedBookName: finishedEntireBook ? params.bookName : undefined,
+    });
+
+    setProgress(persisted.nextProgress);
+    setRolloverNotice(null);
+
+    setCelebration({
+      kind: 'bible_chapter',
+      title: finishedEntireBook
+        ? `${params.bookName} Completed!`
+        : `${params.bookName} ${params.chapter} Read`,
+      subtitle: finishedEntireBook
+        ? `You finished all ${params.totalChapters} chapters of ${params.bookName}.`
+        : `${readInBook} of ${params.totalChapters} chapters read in ${params.bookName}.`,
+      xpEarned: persisted.totalXpGained,
+      alreadyCompleted: data.alreadyCompleted,
+      newAchievementIds: persisted.newAchievementIds,
+      leveledUp: persisted.leveledUp,
+      newTotalXp: persisted.nextProgress.totalXp,
+      currentStreak: persisted.nextProgress.currentStreak,
+      streakIncreased: persisted.streakIncreased,
+      earnedShield: persisted.earnedShield,
+      journeyCompleted: false,
+      keyTruth: 'Consistent time in the text itself builds a lifelong appetite for God’s Word.',
     });
   };
 
@@ -417,6 +597,7 @@ function GrapheApp() {
         dailyDateKey: todayDateKey,
       });
       setProgress(persisted.nextProgress);
+      setRolloverNotice(null);
 
       if (persisted.totalXpGained > 0 || persisted.newAchievementIds.length > 0) {
         setCelebration({
@@ -430,6 +611,7 @@ function GrapheApp() {
           newTotalXp: persisted.nextProgress.totalXp,
           currentStreak: persisted.nextProgress.currentStreak,
           streakIncreased: persisted.streakIncreased,
+          earnedShield: persisted.earnedShield,
           journeyCompleted: false,
         });
       }
@@ -478,6 +660,7 @@ function GrapheApp() {
     });
 
     setProgress(persisted.nextProgress);
+    setRolloverNotice(null);
 
     setCelebration({
       kind: 'weekly_challenge',
@@ -490,7 +673,114 @@ function GrapheApp() {
       newTotalXp: persisted.nextProgress.totalXp,
       currentStreak: persisted.nextProgress.currentStreak,
       streakIncreased: persisted.streakIncreased,
+      earnedShield: persisted.earnedShield,
       journeyCompleted: false,
+    });
+  };
+
+  const handleAddJournalEntry = async (entry: {
+    reference: string;
+    title: string;
+    reflection: string;
+    prayer?: string;
+    actionStep?: string;
+  }) => {
+    const next = await saveJournalEntry({
+      uid: user?.uid ?? null,
+      entry: {
+        dateKey: todayDateKey,
+        reference: entry.reference,
+        title: entry.title,
+        reflection: entry.reflection,
+        prayer: entry.prayer,
+        actionStep: entry.actionStep,
+      },
+      currentEntries: journalEntries,
+    });
+    setJournalEntries(next);
+  };
+
+  const handleDeleteJournalEntry = async (entryId: string) => {
+    const next = await deleteJournalEntry({
+      uid: user?.uid ?? null,
+      entryId,
+      currentEntries: journalEntries,
+    });
+    setJournalEntries(next);
+  };
+
+  const handleAddMemoryCard = (input: {
+    reference: string;
+    text: string;
+    versionCode?: string;
+    bookId?: string;
+    chapter?: number;
+    verse?: number;
+  }): boolean => {
+    const res = upsertMemoryCard(memoryCards, input);
+    setMemoryCards(res.cards);
+    return res.added;
+  };
+
+  const handleGradeMemoryCard = (cardId: string, recalled: boolean) => {
+    setMemoryCards((prev) => gradeMemoryCard(prev, cardId, recalled, todayDateKey));
+  };
+
+  const handleRemoveMemoryCard = (cardId: string) => {
+    setMemoryCards((prev) => removeMemoryCard(prev, cardId));
+  };
+
+  const handleFinishMemorySession = async (summary: {
+    reviewedCount: number;
+    recalledCount: number;
+  }) => {
+    setActiveMemorySession(null);
+    const headers = await getBearerHeaders();
+    const res = await fetch('/api/rewards/memory-review', {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        dateKey: todayDateKey,
+        reviewedCount: summary.reviewedCount,
+        recalledCount: summary.recalledCount,
+      }),
+    });
+    if (!res.ok) return;
+
+    const data = (await res.json()) as {
+      claimId: string;
+      xpAwarded: number;
+      alreadyClaimed: boolean;
+      receiptSignature?: string;
+    };
+
+    const persisted = await persistRewardedActivity({
+      user,
+      current: progress,
+      claimId: data.claimId,
+      activityType: 'memory_review',
+      activityId: todayDateKey,
+      xpAwarded: data.xpAwarded,
+      receiptSignature: data.receiptSignature,
+    });
+
+    setProgress(persisted.nextProgress);
+    setRolloverNotice(null);
+
+    setCelebration({
+      kind: 'memory_review',
+      title: 'Scripture Hidden in Your Heart',
+      subtitle: `Reviewed ${summary.reviewedCount} ${summary.reviewedCount === 1 ? 'verse' : 'verses'} · ${summary.recalledCount} recalled cleanly`,
+      xpEarned: persisted.totalXpGained,
+      alreadyCompleted: data.alreadyClaimed,
+      newAchievementIds: persisted.newAchievementIds,
+      leveledUp: persisted.leveledUp,
+      newTotalXp: persisted.nextProgress.totalXp,
+      currentStreak: persisted.nextProgress.currentStreak,
+      streakIncreased: persisted.streakIncreased,
+      earnedShield: persisted.earnedShield,
+      journeyCompleted: false,
+      keyTruth: 'Spaced repetition brings God’s Word back right before you forget it—so it stays with you when you need it most.',
     });
   };
 
@@ -502,10 +792,25 @@ function GrapheApp() {
         lesson={activeLesson}
         alreadyCompleted={progress.completedLessonIds.includes(activeLesson.id)}
         onExit={() => setActiveLessonId(null)}
+        onOpenPassageInBible={handleOpenPassageReference}
         onComplete={handleCompleteLesson}
       />
     );
   }
+
+  // Full-screen Scripture Memory Practice view when active
+  if (activeMemorySession && activeMemorySession.length > 0) {
+    return (
+      <ScriptureMemoryPractice
+        cards={activeMemorySession}
+        onClose={() => setActiveMemorySession(null)}
+        onCardGraded={handleGradeMemoryCard}
+        onSessionFinished={handleFinishMemorySession}
+      />
+    );
+  }
+
+  const dueMemoryCards = getDueMemoryCards(memoryCards, todayDateKey);
 
   const activeJourney = getJourneyById(progress.activeJourneyId) ?? JOURNEYS[0];
   const quickNextLesson = getNextLessonForJourney(activeJourney, progress.completedLessonIds);
@@ -532,10 +837,10 @@ function GrapheApp() {
           <nav className="hidden md:flex items-center gap-1 p-1 rounded-full bg-muted/70 border border-border text-sm font-medium">
             {(
               [
-                { id: 'home', label: 'Dashboard' },
-                { id: 'map', label: 'Learning Map' },
-                { id: 'bibles', label: 'Read Bible' },
-                { id: 'challenges', label: 'Challenges' },
+                { id: 'home', label: 'Home' },
+                { id: 'map', label: 'Learn' },
+                { id: 'bibles', label: 'Bible' },
+                { id: 'profile', label: 'Profile' },
               ] as const
             ).map((item) => (
               <button
@@ -631,15 +936,32 @@ function GrapheApp() {
             progress={progress}
             todayDateKey={todayDateKey}
             isSignedIn={Boolean(user)}
+            rolloverNotice={rolloverNotice}
+            recentJournalEntries={journalEntries}
+            memoryDueCount={dueMemoryCards.length}
+            onDismissRolloverNotice={() => setRolloverNotice(null)}
             onStartLesson={(lessonId) => setActiveLessonId(lessonId)}
+            onStartMemoryPractice={() =>
+              setActiveMemorySession(
+                dueMemoryCards.length > 0 ? dueMemoryCards : memoryCards.slice(0, 4),
+              )
+            }
+            onOpenJournal={() => {
+              setProfileSubTab('journal');
+              setActiveTab('profile');
+            }}
             onOpenJourneys={() => setActiveTab('map')}
-            onOpenChallenges={() => setActiveTab('challenges')}
+            onOpenChallenges={() => {
+              setProfileSubTab('milestones');
+              setActiveTab('profile');
+            }}
             onUpdateGoal={handleUpdateGoal}
             onClaimDailyScripture={handleClaimDailyScripture}
             onOpenBibleGoals={() => setGoalsModalOpen(true)}
             onOpenShare={() => setShareModalState({ open: true })}
             onOpenAlarm={() => setAlarmModalOpen(true)}
             onOpenBibles={() => setActiveTab('bibles')}
+            onOpenBibleLocation={handleOpenBibleLocation}
             onOpenVerseBanner={(verse) => setVerseBannerState(verse)}
             onSignIn={handleSignIn}
           />
@@ -656,17 +978,34 @@ function GrapheApp() {
         {activeTab === 'bibles' && (
           <BibleLibraryView
             verseAnnotations={verseAnnotations}
+            chaptersRead={progress.chaptersRead ?? []}
+            jumpTarget={bibleJumpTarget}
             isSignedIn={Boolean(user)}
+            onCompleteChapter={handleCompleteBibleChapter}
+            onAskGraphe={(passage) => setAskGraphePassage(passage)}
+            onAddToMemory={handleAddMemoryCard}
             onSaveVerseAnnotation={handleSaveVerseAnnotation}
             onOpenVerseBanner={(verse) => setVerseBannerState(verse)}
             onSignIn={handleSignIn}
           />
         )}
 
-        {activeTab === 'challenges' && (
-          <ChallengesAndAchievementsView
+        {activeTab === 'profile' && (
+          <ProfileWorkspaceView
+            key={profileSubTab}
             progress={progress}
             isSignedIn={Boolean(user)}
+            initialSubTab={profileSubTab}
+            journalEntries={journalEntries}
+            memoryCards={memoryCards}
+            verseAnnotations={verseAnnotations}
+            onAddJournalEntry={handleAddJournalEntry}
+            onDeleteJournalEntry={handleDeleteJournalEntry}
+            onStartMemoryPractice={(cards) => setActiveMemorySession(cards)}
+            onAddMemoryCard={handleAddMemoryCard}
+            onRemoveMemoryCard={handleRemoveMemoryCard}
+            onOpenBibleLocation={handleOpenBibleLocation}
+            onOpenPassageReference={handleOpenPassageReference}
             onClaimChallenge={handleClaimChallenge}
             onToggleLeaderboard={handleToggleLeaderboard}
             onSignIn={handleSignIn}
@@ -693,9 +1032,9 @@ function GrapheApp() {
           {(
             [
               { id: 'home', label: 'Home', icon: <ModernHomeIcon size={20} /> },
-              { id: 'map', label: 'Journeys', icon: <ModernCompassIcon size={20} /> },
-              { id: 'bibles', label: 'Bibles', icon: <ModernBookIcon size={20} /> },
-              { id: 'challenges', label: 'Awards', icon: <ModernTrophyIcon size={20} /> },
+              { id: 'map', label: 'Learn', icon: <ModernCompassIcon size={20} /> },
+              { id: 'bibles', label: 'Bible', icon: <ModernBookIcon size={20} /> },
+              { id: 'profile', label: 'Profile', icon: <ModernUsersIcon size={20} /> },
             ] as const
           ).map((item) => {
             const active = activeTab === item.id;
@@ -793,6 +1132,12 @@ function GrapheApp() {
           onClose={() => setVerseBannerState(null)}
         />
       )}
+
+      <AskGrapheDrawer
+        open={Boolean(askGraphePassage)}
+        passage={askGraphePassage}
+        onClose={() => setAskGraphePassage(null)}
+      />
     </div>
   );
 }

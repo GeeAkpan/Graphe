@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { BookMarked, ShieldCheck } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ACHIEVEMENTS, computeLevelFromXp } from '../../shared/curriculum';
 import { triggerCelebrationConfetti } from '../../utils/confetti';
@@ -16,7 +17,7 @@ import {
 import { FolioMascot } from '../mascot/FolioMascot';
 
 export interface CelebrationPayload {
-  kind: 'lesson' | 'daily_scripture' | 'weekly_challenge' | 'streak';
+  kind: 'lesson' | 'daily_scripture' | 'weekly_challenge' | 'streak' | 'bible_chapter' | 'memory_review';
   title: string;
   subtitle: string;
   xpEarned: number;
@@ -28,7 +29,10 @@ export interface CelebrationPayload {
   newTotalXp: number;
   currentStreak: number;
   streakIncreased: boolean;
+  earnedShield?: boolean;
   journeyCompleted: boolean;
+  keyTruth?: string;
+  reflectionSaved?: boolean;
 }
 
 interface CelebrationModalProps {
@@ -93,6 +97,39 @@ export function CelebrationModal({ celebration, onClose, onShare }: CelebrationM
 
           {/* Metrics & Milestones */}
           <div className="p-4 sm:p-6 pb-safe space-y-4 sm:space-y-5 overflow-y-auto flex-1">
+            {celebration.keyTruth && (
+              <div className="rounded-2xl bg-emerald-50/70 border border-emerald-200/80 px-4 py-3.5 space-y-1">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-emerald-800">
+                  Carry this with you
+                </p>
+                <p className="font-display text-sm sm:text-base leading-relaxed text-emerald-950">
+                  {celebration.keyTruth}
+                </p>
+                {celebration.reflectionSaved && (
+                  <p className="text-xs font-medium text-emerald-700 inline-flex items-center gap-1.5 pt-1">
+                    <BookMarked className="w-3.5 h-3.5" />
+                    <span>Saved to your Spiritual Journal</span>
+                  </p>
+                )}
+              </div>
+            )}
+
+            {celebration.earnedShield && (
+              <div className="flex items-center gap-3 rounded-2xl bg-ivory border border-gold/50 px-4 py-3">
+                <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                  <ShieldCheck className="w-5 h-5" />
+                </div>
+                <div>
+                  <p className="font-display text-sm font-bold text-foreground">
+                    Grace Shield Earned
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Protects your reading rhythm automatically if life gets busy for a day.
+                  </p>
+                </div>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               <div className="rounded-2xl bg-ivory border border-border p-3.5 text-center">
                 <div className="inline-flex items-center justify-center w-9 h-9 rounded-xl bg-gold/20 mb-1.5">

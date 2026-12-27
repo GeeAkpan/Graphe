@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bookmark,
+  Brain,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -12,6 +13,7 @@ import {
   ExternalLink,
   FileText,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react';
@@ -63,7 +65,24 @@ import type { VerseBannerPayload } from '../modals/VerseBannerModal';
 
 interface BibleLibraryViewProps {
   verseAnnotations: Record<string, VerseAnnotation>;
+  chaptersRead: string[];
+  jumpTarget?: { bookId: string; chapter: number; verse?: number; nonce: number } | null;
   isSignedIn: boolean;
+  onCompleteChapter: (params: {
+    bookId: string;
+    bookName: string;
+    chapter: number;
+    totalChapters: number;
+  }) => Promise<void>;
+  onAskGraphe?: (passage: { reference: string; verseText: string; versionCode: string }) => void;
+  onAddToMemory?: (input: {
+    reference: string;
+    text: string;
+    versionCode: string;
+    bookId: string;
+    chapter: number;
+    verse: number;
+  }) => boolean;
   onSaveVerseAnnotation: (params: {
     versionId: BibleVersionId;
     bookId: string;
@@ -79,23 +98,8 @@ interface BibleLibraryViewProps {
 }
 
 type BibleWorkspaceTab = 'reader' | 'saved' | 'editions';
-type EditionCode = 'KJV' | 'NKJV' | 'AMP' | 'NLT' | 'MESSAGE' | 'ESV' | 'TPT' | 'WEB' | 'ASV' | 'BBE';
-
-const REQUESTED_FIRST_ORDER: EditionCode[] = [
-  'KJV',
-  'NKJV',
-  'AMP',
-  'NLT',
-  'MESSAGE',
-  'ESV',
-  'TPT',
-  'WEB',
-  'ASV',
-  'BBE',
-];
 
 const LAST_READING_KEY = 'graphe_last_bible_location';
-const PREFERRED_EDITION_CODE_KEY = 'graphe_preferred_edition_code';
 
 function loadInitialReadingLocation(): { bookId: string; chapter: number } {
   if (typeof window !== 'undefined') {
@@ -118,37 +122,35 @@ function loadInitialReadingLocation(): { bookId: string; chapter: number } {
   return { bookId: 'jhn', chapter: 3 };
 }
 
-function loadInitialEditionCode(fallbackVersionId: BibleVersionId): EditionCode {
-  if (typeof window !== 'undefined') {
-    const saved = window.localStorage.getItem(PREFERRED_EDITION_CODE_KEY);
-    if (saved && REQUESTED_FIRST_ORDER.includes(saved as EditionCode)) {
-      return saved as EditionCode;
-    }
-  }
-  return fallbackVersionId.toUpperCase() as EditionCode;
-}
-
 export function BibleLibraryView({
   verseAnnotations,
+  chaptersRead,
+  jumpTarget,
   isSignedIn,
+  onCompleteChapter,
+  onAskGraphe,
+  onAddToMemory,
   onSaveVerseAnnotation,
   onOpenVerseBanner,
   onSignIn,
 }: BibleLibraryViewProps) {
   const prefersReducedMotion = useReducedMotion();
   const initialLoc = useMemo(() => loadInitialReadingLocation(), []);
+  const [completingChapter, setCompletingChapter] = useState(false);
+  const [memorizedFeedbackVerse, setMemorizedFeedbackVerse] = useState<number | null>(null);
 
   const [workspaceTab, setWorkspaceTab] = useState<BibleWorkspaceTab>('reader');
   const [offlineMap, setOfflineMap] = useState<Record<BibleVersionId, StoredBibleRecord | null>>({
-    kjv: null,
+    bsb: null,
     web: null,
+    net: null,
+    leb: null,
+    fbv: null,
+    kjv: null,
     asv: null,
     bbe: null,
   });
   const [activeVersion, setActiveVersion] = useState<BibleVersionId>(() => getPreferredBibleVersion());
-  const [selectedEditionCode, setSelectedEditionCode] = useState<EditionCode>(() =>
-    loadInitialEditionCode(getPreferredBibleVersion()),
-  );
   const [compareVersion, setCompareVersion] = useState<BibleVersionId | null>(null);
 
   const [selectedBookId, setSelectedBookId] = useState<string>(initialLoc.bookId);
@@ -179,12 +181,8 @@ export function BibleLibraryView({
     [selectedBookId],
   );
   const activeVersionMeta = useMemo(
-    () => BIBLE_VERSIONS.find((v) => v.id === activeVersion) ?? BIBLE_VERSIONS[1],
+    () => BIBLE_VERSIONS.find((v) => v.id === activeVersion) ?? BIBLE_VERSIONS[0],
     [activeVersion],
-  );
-  const selectedLicensedMeta = useMemo(
-    () => LICENSED_BIBLE_VERSIONS.find((v) => v.code === selectedEditionCode) ?? null,
-    [selectedEditionCode],
   );
   const compareVersionMeta = useMemo(
     () => (compareVersion ? BIBLE_VERSIONS.find((v) => v.id === compareVersion) ?? null : null),
@@ -206,6 +204,17 @@ export function BibleLibraryView({
   useEffect(() => {
     listOfflineBibleVersions().then(setOfflineMap);
   }, []);
+
+  // Honor external jump targets from Home or Lessons
+  useEffect(() => {
+    if (!jumpTarget) return;
+    const book = getBibleBookById(jumpTarget.bookId);
+    if (!book) return;
+    setSelectedBookId(book.id);
+    setSelectedChapterNum(Math.min(book.chapters, Math.max(1, jumpTarget.chapter)));
+    setFocusVerseNum(jumpTarget.verse ?? null);
+    setWorkspaceTab('reader');
+  }, [jumpTarget]);
 
   // Load main chapter
   useEffect(() => {
@@ -318,33 +327,8 @@ export function BibleLibraryView({
     playTapSound();
     setActiveVersion(versionId);
     setPreferredBibleVersion(versionId);
-    const code = versionId.toUpperCase() as EditionCode;
-    setSelectedEditionCode(code);
-    try {
-      window.localStorage.setItem(PREFERRED_EDITION_CODE_KEY, code);
-    } catch {
-      // ignore storage error
-    }
     if (compareVersion === versionId) {
       setCompareVersion(null);
-    }
-  };
-
-  const handleSelectEditionCode = (code: EditionCode) => {
-    playTapSound();
-    setSelectedEditionCode(code);
-    try {
-      window.localStorage.setItem(PREFERRED_EDITION_CODE_KEY, code);
-    } catch {
-      // ignore storage error
-    }
-    const publicMatch = BIBLE_VERSIONS.find((v) => v.code === code);
-    if (publicMatch) {
-      setActiveVersion(publicMatch.id);
-      setPreferredBibleVersion(publicMatch.id);
-      if (compareVersion === publicMatch.id) {
-        setCompareVersion(null);
-      }
     }
   };
 
@@ -455,6 +439,29 @@ export function BibleLibraryView({
   const bookmarkCount = Object.values(verseAnnotations).filter((v) => v.bookmarked).length;
   const highlightCount = Object.values(verseAnnotations).filter((v) => v.highlightColor !== 'none').length;
   const downloadedCount = Object.values(offlineMap).filter(Boolean).length;
+
+  const currentChapterKey = `${activeBook.id}-${selectedChapterNum}`;
+  const isCurrentChapterRead = chaptersRead.includes(currentChapterKey);
+  const readInActiveBook = useMemo(() => {
+    const prefix = `${activeBook.id}-`;
+    return chaptersRead.filter((key) => key.startsWith(prefix)).length;
+  }, [chaptersRead, activeBook.id]);
+
+  const handleMarkChapterRead = async () => {
+    if (completingChapter) return;
+    playTapSound();
+    setCompletingChapter(true);
+    try {
+      await onCompleteChapter({
+        bookId: activeBook.id,
+        bookName: activeBook.name,
+        chapter: selectedChapterNum,
+        totalChapters: activeBook.chapters,
+      });
+    } finally {
+      setCompletingChapter(false);
+    }
+  };
 
   return (
     <div className="space-y-5 sm:space-y-6 pb-10">
@@ -583,43 +590,43 @@ export function BibleLibraryView({
 
               <div className="flex flex-col sm:flex-row sm:items-center gap-2 min-w-0">
                 <div className="flex items-center gap-1 overflow-x-auto no-scrollbar rounded-full bg-muted p-1 min-w-0 max-w-full">
-                  {REQUESTED_FIRST_ORDER.map((code) => {
-                    const active = selectedEditionCode === code;
+                  {BIBLE_VERSIONS.map((ver) => {
+                    const active = activeVersion === ver.id;
                     return (
                       <button
-                        key={code}
+                        key={ver.id}
                         type="button"
-                        onClick={() => handleSelectEditionCode(code)}
+                        title={`${ver.name} (${ver.style})`}
+                        onClick={() => handleSelectVersion(ver.id)}
                         className={`h-8 px-3 rounded-full text-xs font-semibold shrink-0 cursor-pointer transition-colors ${
                           active
                             ? 'bg-emerald-700 text-white'
                             : 'text-muted-foreground hover:text-foreground hover:bg-background'
                         }`}
                       >
-                        {code}
+                        {ver.code}
                       </button>
                     );
                   })}
                 </div>
 
-                {!selectedLicensedMeta &&
-                  (!offlineMap[activeVersion] ? (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="shrink-0"
-                      loading={downloadingId === activeVersion}
-                      leftIcon={<Download />}
-                      onClick={() => handleDownloadOffline(activeVersion)}
-                    >
-                      {downloadingId === activeVersion ? 'Saving…' : 'Save offline'}
-                    </Button>
-                  ) : (
-                    <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 shrink-0">
-                      <CheckCircle2 className="w-4 h-4" />
-                      Offline
-                    </span>
-                  ))}
+                {!offlineMap[activeVersion] ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="shrink-0"
+                    loading={downloadingId === activeVersion}
+                    leftIcon={<Download />}
+                    onClick={() => handleDownloadOffline(activeVersion)}
+                  >
+                    {downloadingId === activeVersion ? 'Saving…' : 'Save offline'}
+                  </Button>
+                ) : (
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-700 shrink-0">
+                    <CheckCircle2 className="w-4 h-4" />
+                    Offline
+                  </span>
+                )}
               </div>
             </div>
           </div>
@@ -717,6 +724,8 @@ export function BibleLibraryView({
                 <div className="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-6 gap-2 max-h-72 overflow-y-auto pr-1">
                   {filteredBooks.map((book) => {
                     const isCurrent = book.id === activeBook.id;
+                    const readCount = chaptersRead.filter((k) => k.startsWith(`${book.id}-`)).length;
+                    const bookDone = readCount >= book.chapters;
                     return (
                       <button
                         key={book.id}
@@ -734,13 +743,24 @@ export function BibleLibraryView({
                             : 'bg-muted hover:bg-muted/60 text-foreground'
                         }`}
                       >
-                        <div className="text-sm font-medium truncate">{book.name}</div>
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-sm font-medium truncate">{book.name}</span>
+                          {bookDone && (
+                            <CheckCircle2
+                              className={`w-3.5 h-3.5 shrink-0 ${
+                                isCurrent ? 'text-gold' : 'text-emerald-700'
+                              }`}
+                            />
+                          )}
+                        </div>
                         <div
                           className={`text-[11px] tabular-nums ${
                             isCurrent ? 'text-white/75' : 'text-muted-foreground'
                           }`}
                         >
-                          {book.chapters} chapters
+                          {readCount > 0
+                            ? `${readCount}/${book.chapters} read`
+                            : `${book.chapters} chapters`}
                         </div>
                       </button>
                     );
@@ -748,53 +768,6 @@ export function BibleLibraryView({
                 </div>
               </Card>
             </motion.div>
-          )}
-
-          {/* Licensed edition card */}
-          {selectedLicensedMeta && (
-            <Card className="p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <Badge variant="brand" size="sm" radius="pill">
-                    {selectedLicensedMeta.code}
-                  </Badge>
-                  <span className="text-xs font-medium text-muted-foreground">
-                    {selectedLicensedMeta.name} · {selectedLicensedMeta.publisher}
-                  </span>
-                </div>
-                <p className="text-sm text-muted-foreground leading-relaxed max-w-xl">
-                  Read {activeBook.name} {selectedChapterNum} in {selectedLicensedMeta.code} through the publisher-authorized BibleGateway, or make a {selectedLicensedMeta.code} verse banner. The companion {activeVersionMeta.code} text below supports highlighting and bookmarks.
-                </p>
-              </div>
-              <div className="flex flex-wrap items-center gap-2 shrink-0">
-                <a
-                  data-surface={buttonSurface.default}
-                  href={`https://www.biblegateway.com/passage/?search=${encodeURIComponent(`${activeBook.name} ${selectedChapterNum}`)}&version=${selectedLicensedMeta.gatewayCode}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={buttonVariants({ variant: 'default', size: 'md' })}
-                >
-                  <span>
-                    Read {activeBook.shortName} {selectedChapterNum}
-                  </span>
-                  <ExternalLink />
-                </a>
-                <Button
-                  variant="outline"
-                  leftIcon={<ModernShareIcon size={14} />}
-                  onClick={() => {
-                    playTapSound();
-                    onOpenVerseBanner({
-                      text: '',
-                      reference: `${activeBook.name} ${selectedChapterNum}:1`,
-                      versionCode: selectedLicensedMeta.code,
-                    });
-                  }}
-                >
-                  {selectedLicensedMeta.code} banner
-                </Button>
-              </div>
-            </Card>
           )}
 
           {/* Reading page */}
@@ -805,10 +778,7 @@ export function BibleLibraryView({
               }`}
             >
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-deep">
-                {selectedLicensedMeta
-                  ? `Companion text · ${activeVersionMeta.name}`
-                  : activeVersionMeta.name}{' '}
-                · {activeBook.category}
+                {activeVersionMeta.name} ({activeVersionMeta.code}) · {activeBook.category}
               </p>
               <h2 className="font-display text-4xl sm:text-6xl font-medium tracking-tight text-balance leading-[1.05]">
                 {activeBook.name} <span className="text-emerald-700">{selectedChapterNum}</span>
@@ -956,6 +926,46 @@ export function BibleLibraryView({
                             </div>
 
                             <div className="flex flex-wrap items-center gap-2">
+                              {onAskGraphe && (
+                                <Button
+                                  size="sm"
+                                  leftIcon={<Sparkles />}
+                                  onClick={() => {
+                                    playTapSound();
+                                    onAskGraphe({
+                                      reference: `${activeBook.name} ${selectedChapterNum}:${v.verse}`,
+                                      verseText: v.text,
+                                      versionCode: activeVersionMeta.code,
+                                    });
+                                  }}
+                                >
+                                  Ask GRAPHĒ
+                                </Button>
+                              )}
+
+                              {onAddToMemory && (
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  leftIcon={memorizedFeedbackVerse === v.verse ? <Check /> : <Brain />}
+                                  onClick={() => {
+                                    playTapSound();
+                                    onAddToMemory({
+                                      reference: `${activeBook.name} ${selectedChapterNum}:${v.verse}`,
+                                      text: v.text,
+                                      versionCode: activeVersionMeta.code,
+                                      bookId: activeBook.id,
+                                      chapter: selectedChapterNum,
+                                      verse: v.verse,
+                                    });
+                                    setMemorizedFeedbackVerse(v.verse);
+                                    window.setTimeout(() => setMemorizedFeedbackVerse(null), 2000);
+                                  }}
+                                >
+                                  {memorizedFeedbackVerse === v.verse ? 'In Memory Vault' : 'Memorize'}
+                                </Button>
+                              )}
+
                               <Button
                                 size="sm"
                                 variant={isBookmarked ? 'default' : 'outline'}
@@ -1031,8 +1041,56 @@ export function BibleLibraryView({
               </div>
             ) : null}
 
+            {/* Chapter completion bar (connects Scripture reading directly to streak & XP) */}
+            {!loadingChapter && chapterData && (
+              <div
+                className={`mt-10 rounded-3xl border p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 max-w-2xl mx-auto ${
+                  isCurrentChapterRead
+                    ? 'bg-emerald-50/80 border-emerald-200'
+                    : 'bg-ivory border-border'
+                }`}
+              >
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <CheckCircle2
+                      className={`w-5 h-5 ${
+                        isCurrentChapterRead ? 'text-emerald-700' : 'text-gold-deep'
+                      }`}
+                    />
+                    <p className="font-display text-lg font-medium text-foreground">
+                      {isCurrentChapterRead
+                        ? `${activeBook.name} ${selectedChapterNum} completed`
+                        : `Finished reading ${activeBook.name} ${selectedChapterNum}?`}
+                    </p>
+                  </div>
+                  <p className="text-xs text-muted-foreground tabular-nums">
+                    {isCurrentChapterRead
+                      ? `${readInActiveBook} of ${activeBook.chapters} chapters read in ${activeBook.name} · ${chaptersRead.length} total across Scripture`
+                      : `Counts toward your daily streak & 66-book progress (${readInActiveBook} of ${activeBook.chapters} in ${activeBook.name})`}
+                  </p>
+                </div>
+
+                {isCurrentChapterRead ? (
+                  <Badge variant="success" size="md" radius="pill" className="self-start sm:self-auto shrink-0">
+                    Chapter read
+                  </Badge>
+                ) : (
+                  <Button
+                    size="md"
+                    loading={completingChapter}
+                    disabled={completingChapter}
+                    leftIcon={<Check />}
+                    className="w-full sm:w-auto shrink-0"
+                    onClick={handleMarkChapterRead}
+                  >
+                    {completingChapter ? 'Recording…' : 'Mark chapter read · +20 XP'}
+                  </Button>
+                )}
+              </div>
+            )}
+
             {/* Chapter navigation */}
-            <div className="mt-10 pt-6 border-t border-border flex items-center justify-between gap-3">
+            <div className="mt-8 pt-6 border-t border-border flex items-center justify-between gap-3">
               <Button
                 variant="outline"
                 size="lg"
@@ -1237,31 +1295,27 @@ export function BibleLibraryView({
         </section>
       )}
 
-      {/* TAB 3: ALL 10 BIBLE VERSIONS (REQUESTED + DOWNLOADABLE OFFLINE EDITIONS) */}
+      {/* TAB 3: FULL IN-APP VERSIONS + EXTERNAL PUBLISHER EDITIONS */}
       {workspaceTab === 'editions' && (
-        <div className="space-y-5">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-3xl bg-surface border border-border px-6 py-5 shadow-sm">
-            <div>
+        <div className="space-y-8">
+          {/* Section 1: 8 Full In-App Translations */}
+          <div className="space-y-4">
+            <div className="rounded-3xl bg-surface border border-border px-6 py-5 shadow-sm">
               <h2 className="font-display text-2xl sm:text-3xl font-medium tracking-tight">
-                All 10 Bible versions
+                8 Full In-App Bible Translations
               </h2>
               <p className="text-xs font-medium tracking-wider text-gold-deep mt-1">
-                KJV · NKJV · AMP · NLT · MESSAGE · ESV · TPT · WEB · ASV · BBE
+                BSB · WEB · NET · LEB · FBV · KJV · ASV · BBE
               </p>
               <p className="text-sm text-muted-foreground mt-2">
-                Download complete 66-book public-domain editions for offline reading ({downloadedCount} / 4 saved offline) or launch licensed editions directly per chapter and in Banner Studio.
+                All 8 editions render every chapter directly inside GRAPHĒ with side-by-side comparison, highlighting, Ask GRAPHĒ, Scripture Memory, and offline downloads ({downloadedCount} / {BIBLE_VERSIONS.length} saved offline).
               </p>
             </div>
-          </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {REQUESTED_FIRST_ORDER.map((code) => {
-              const publicVer = BIBLE_VERSIONS.find((v) => v.code === code);
-              const licensedVer = LICENSED_BIBLE_VERSIONS.find((v) => v.code === code);
-
-              if (publicVer) {
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {BIBLE_VERSIONS.map((publicVer) => {
                 const offlineRecord = offlineMap[publicVer.id];
-                const isSelected = selectedEditionCode === code;
+                const isSelected = activeVersion === publicVer.id;
                 const isDownloading = downloadingId === publicVer.id;
 
                 return (
@@ -1315,7 +1369,7 @@ export function BibleLibraryView({
                         size="sm"
                         variant={isSelected ? 'default' : 'outline'}
                         onClick={() => {
-                          handleSelectEditionCode(code);
+                          handleSelectVersion(publicVer.id);
                           setWorkspaceTab('reader');
                         }}
                       >
@@ -1354,92 +1408,82 @@ export function BibleLibraryView({
                     </div>
                   </motion.div>
                 );
-              }
+              })}
+            </div>
+          </div>
 
-              if (!licensedVer) return null;
-              const isSelected = selectedEditionCode === code;
-              const chapterQuery = encodeURIComponent(`${activeBook.name} ${selectedChapterNum}`);
-              const externalHref = `https://www.biblegateway.com/passage/?search=${chapterQuery}&version=${licensedVer.gatewayCode}`;
+          {/* Section 2: External Publisher-Licensed Editions */}
+          <div className="space-y-4">
+            <div className="rounded-3xl bg-muted/60 border border-border px-6 py-5">
+              <h3 className="font-display text-xl sm:text-2xl font-medium tracking-tight">
+                Publisher-Licensed Editions (External)
+              </h3>
+              <p className="text-sm text-muted-foreground mt-1.5 max-w-2xl">
+                Translations like NKJV, NLT, ESV, AMP, The Message, and TPT are copyrighted by their publishers. Open any chapter directly on BibleGateway or craft a verse banner below.
+              </p>
+            </div>
 
-              return (
-                <motion.div
-                  key={licensedVer.id}
-                  initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className={`rounded-3xl border p-6 shadow-sm flex flex-col justify-between gap-4 transition-colors ${
-                    isSelected
-                      ? 'bg-surface border-emerald-700 ring-2 ring-emerald-700/15'
-                      : 'bg-surface border-border'
-                  }`}
-                >
-                  <div className="space-y-2.5">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-2.5">
-                        <span className="px-3 py-1 rounded-full bg-emerald-800 text-gold text-xs font-semibold tracking-wider">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {LICENSED_BIBLE_VERSIONS.map((licensedVer) => {
+                const chapterQuery = encodeURIComponent(`${activeBook.name} ${selectedChapterNum}`);
+                const externalHref = `https://www.biblegateway.com/passage/?search=${chapterQuery}&version=${licensedVer.gatewayCode}`;
+
+                return (
+                  <div
+                    key={licensedVer.id}
+                    className="rounded-3xl border border-border bg-surface p-5 shadow-sm flex flex-col justify-between gap-4"
+                  >
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="px-3 py-1 rounded-full bg-muted text-foreground text-xs font-semibold tracking-wider">
                           {licensedVer.code}
                         </span>
-                        <span className="text-xs font-semibold text-gold-deep">
-                          {licensedVer.style}
+                        <span className="text-[11px] font-semibold text-sapphire">
+                          Opens externally
                         </span>
                       </div>
-
-                      <span className="text-[11px] font-bold text-sapphire">
-                        Publisher Edition
-                      </span>
+                      <div>
+                        <h4 className="font-display text-lg font-medium">{licensedVer.name}</h4>
+                        <p className="text-xs text-muted-foreground mt-1">
+                          {licensedVer.publisher} · {licensedVer.style}
+                        </p>
+                      </div>
                     </div>
 
-                    <div>
-                      <h3 className="font-display text-2xl font-medium">
-                        {licensedVer.name}
-                      </h3>
-                      <p className="text-sm text-muted-foreground mt-1.5 leading-relaxed">
-                        Published by {licensedVer.publisher}. Read any chapter directly via BibleGateway or create shareable {licensedVer.code} Verse Banners.
-                      </p>
-                    </div>
-                  </div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <a
+                        href={externalHref}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        data-surface={buttonSurface.outline}
+                        className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                      >
+                        <span>
+                          Open {activeBook.shortName} {selectedChapterNum}
+                        </span>
+                        <ExternalLink className="w-3.5 h-3.5" />
+                      </a>
 
-                  <div className="flex flex-wrap items-center gap-2 pt-1">
-                    <Button
+                      <Button
                         size="sm"
-                        variant={isSelected ? 'default' : 'outline'}
+                        variant="ghost"
+                        leftIcon={<ModernShareIcon size={14} />}
                         onClick={() => {
-                          handleSelectEditionCode(code);
-                          setWorkspaceTab('reader');
+                          playTapSound();
+                          onOpenVerseBanner({
+                            text: '',
+                            reference: `${activeBook.name} ${selectedChapterNum}:1`,
+                            versionCode: licensedVer.code,
+                          });
                         }}
                       >
-                        {isSelected ? 'Selected in Reader' : `Use ${licensedVer.code}`}
+                        Banner
                       </Button>
-
-                    <a
-                      href={externalHref}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      data-surface={buttonSurface.outline}
-                      className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                    >
-                      <span>Read {activeBook.shortName} {selectedChapterNum}</span>
-                      <ExternalLink className="w-3.5 h-3.5" />
-                    </a>
-
-                    <Button
-                      size="sm"
-                      variant="ghost"
-                      leftIcon={<ModernShareIcon size={14} />}
-                      onClick={() => {
-                        playTapSound();
-                        onOpenVerseBanner({
-                          text: '',
-                          reference: `${activeBook.name} ${selectedChapterNum}:1`,
-                          versionCode: licensedVer.code,
-                        });
-                      }}
-                    >
-                      Banner
-                    </Button>
+                    </div>
                   </div>
-                </motion.div>
-              );
-            })}
+                );
+              })}
+            </div>
           </div>
         </div>
       )}

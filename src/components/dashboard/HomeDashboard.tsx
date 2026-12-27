@@ -1,15 +1,32 @@
 import { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
+  BookMarked,
+  BookOpen,
+  Brain,
   CheckCircle2,
   Compass,
+  Heart,
   Pause,
   Play,
   RotateCcw,
   Share2,
+  ShieldCheck,
+  X,
 } from 'lucide-react';
 import { motion, useReducedMotion } from 'motion/react';
-import type { UserProgress } from '../../services/progressService';
+import type { JournalEntry } from '../../services/journalService';
+import {
+  DEFAULT_STREAK_SHIELDS,
+  MAX_STREAK_SHIELDS,
+  type StreakRolloverNotice,
+  type UserProgress,
+} from '../../services/progressService';
+import {
+  BIBLE_BOOKS,
+  TOTAL_CANONICAL_CHAPTERS,
+  getBibleBookById,
+} from '../../shared/bibleCanon';
 import {
   CONSISTENCY_PLANS,
   DEFAULT_STUDY_ALARM,
@@ -45,7 +62,13 @@ interface HomeDashboardProps {
   progress: UserProgress;
   todayDateKey: string;
   isSignedIn: boolean;
+  rolloverNotice?: StreakRolloverNotice | null;
+  recentJournalEntries: JournalEntry[];
+  memoryDueCount: number;
+  onDismissRolloverNotice?: () => void;
   onStartLesson: (lessonId: string) => void;
+  onStartMemoryPractice: () => void;
+  onOpenJournal: () => void;
   onOpenJourneys: () => void;
   onOpenChallenges: () => void;
   onUpdateGoal: (dailyGoalXp: number) => void;
@@ -59,6 +82,7 @@ interface HomeDashboardProps {
   onOpenShare: () => void;
   onOpenAlarm: () => void;
   onOpenBibles: () => void;
+  onOpenBibleLocation: (bookId: string, chapter: number) => void;
   onOpenVerseBanner: (verse: { text: string; reference: string; versionCode?: string }) => void;
   onSignIn: () => void;
 }
@@ -74,7 +98,13 @@ export function HomeDashboard({
   progress,
   todayDateKey,
   isSignedIn,
+  rolloverNotice,
+  recentJournalEntries,
+  memoryDueCount,
+  onDismissRolloverNotice,
   onStartLesson,
+  onStartMemoryPractice,
+  onOpenJournal,
   onOpenJourneys,
   onOpenChallenges,
   onUpdateGoal,
@@ -83,6 +113,7 @@ export function HomeDashboard({
   onOpenShare,
   onOpenAlarm,
   onOpenBibles,
+  onOpenBibleLocation,
   onOpenVerseBanner,
   onSignIn,
 }: HomeDashboardProps) {
@@ -292,13 +323,44 @@ export function HomeDashboard({
 
   const alarm = progress.studyAlarm ?? DEFAULT_STUDY_ALARM;
   const alarmPlan = CONSISTENCY_PLANS.find((p) => p.id === alarm.planId) ?? CONSISTENCY_PLANS[0];
+  const streakShields = progress.streakShields ?? DEFAULT_STREAK_SHIELDS;
+  const chaptersReadCount = progress.chaptersRead?.length ?? 0;
+
+  // Question 2 ("Where did I stop yesterday?"): read last Bible location
+  const lastReading = (() => {
+    if (typeof window !== 'undefined') {
+      try {
+        const raw = window.localStorage.getItem('graphe_last_bible_location');
+        if (raw) {
+          const parsed = JSON.parse(raw) as { bookId?: string; chapter?: number };
+          const book = parsed.bookId ? getBibleBookById(parsed.bookId) : undefined;
+          if (book && typeof parsed.chapter === 'number') {
+            return {
+              book,
+              chapter: Math.min(book.chapters, Math.max(1, Math.round(parsed.chapter))),
+            };
+          }
+        }
+      } catch {
+        // ignore invalid cache
+      }
+    }
+    return { book: BIBLE_BOOKS[42], chapter: 3 }; // John 3 default
+  })();
+  const readInLastBook = (progress.chaptersRead ?? []).filter((k) =>
+    k.startsWith(`${lastReading.book.id}-`),
+  ).length;
 
   const folioMessage =
-    (progress.bibleGoals?.length ?? 0) === 0
-      ? 'What are your Bible goals? Share what you hope to learn so I can guide your journey.'
-      : progress.completedLessonIds.length === 0
-        ? 'Welcome! Tap Start learning to open your first interactive lesson.'
-        : FOLIO_MESSAGES[folioTipIndex];
+    rolloverNotice?.kind === 'welcome_back'
+      ? 'Welcome back! No guilt—just open one short passage today and pick up where you left off.'
+      : rolloverNotice?.kind === 'shield_saved'
+        ? `A Grace Shield protected your ${rolloverNotice.protectedStreak}-day streak yesterday. Ready to read today?`
+        : (progress.bibleGoals?.length ?? 0) === 0
+          ? 'What are your Bible goals? Share what you hope to learn so I can guide your journey.'
+          : progress.completedLessonIds.length === 0
+            ? 'Welcome! Tap Start today’s journey for a gentle 3-minute session.'
+            : FOLIO_MESSAGES[folioTipIndex];
 
   const narrationLabel =
     audioStatus === 'loading'
@@ -327,6 +389,69 @@ export function HomeDashboard({
           </Card>
         ))}
       </div>
+
+      {/* Grace-first Welcome Back / Streak Shield banner */}
+      {rolloverNotice && (
+        <motion.div
+          initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className={`rounded-3xl border px-5 py-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
+            rolloverNotice.kind === 'shield_saved'
+              ? 'bg-emerald-50 border-emerald-200'
+              : 'bg-surface border-gold/50'
+          }`}
+        >
+          <div className="flex items-start gap-3.5">
+            <div
+              className={`w-10 h-10 rounded-2xl flex items-center justify-center shrink-0 ${
+                rolloverNotice.kind === 'shield_saved'
+                  ? 'bg-emerald-700 text-ivory'
+                  : 'bg-gold/25 text-emerald-950'
+              }`}
+            >
+              {rolloverNotice.kind === 'shield_saved' ? (
+                <ShieldCheck className="w-5 h-5" />
+              ) : (
+                <Heart className="w-5 h-5" />
+              )}
+            </div>
+            <div className="space-y-0.5">
+              <p className="font-display text-base sm:text-lg font-medium text-foreground">
+                {rolloverNotice.kind === 'shield_saved'
+                  ? `Grace Shield protected your ${rolloverNotice.protectedStreak}-day rhythm`
+                  : 'Welcome back. Let’s continue where we left off.'}
+              </p>
+              <p className="text-xs sm:text-sm text-muted-foreground leading-relaxed">
+                {rolloverNotice.kind === 'shield_saved'
+                  ? `Life happens—your shield covered yesterday automatically (${streakShields} remaining). Complete one short reading today to keep going.`
+                  : 'Every morning brings new mercy. No catch-up stress—just one calm 3-minute reading today.'}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center gap-2 shrink-0 self-end sm:self-center">
+            <Button
+              size="sm"
+              onClick={() => {
+                playTapSound();
+                onDismissRolloverNotice?.();
+                onStartLesson(nextLesson.id);
+              }}
+            >
+              Read today’s passage
+            </Button>
+            {onDismissRolloverNotice && (
+              <Button
+                size="icon"
+                variant="ghost"
+                aria-label="Dismiss welcome banner"
+                onClick={onDismissRolloverNotice}
+              >
+                <X />
+              </Button>
+            )}
+          </div>
+        </motion.div>
+      )}
 
       {/* Greeting */}
       <motion.header
@@ -383,23 +508,32 @@ export function HomeDashboard({
             <div className="absolute inset-0 bg-linear-to-t from-[#0b2118] via-[#0b2118]/70 to-[#0b2118]/5" />
 
             <div className="relative w-full p-5 sm:p-9 space-y-4">
-              <div className="flex items-center justify-between gap-3">
-                <span className="inline-flex items-center rounded-full bg-white/15 backdrop-blur-sm px-3 py-1 text-xs font-medium">
-                  Current journey
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full bg-white/15 backdrop-blur-sm px-3 py-1 text-xs font-medium">
+                  <span>Today’s Word Journey</span>
+                  <span aria-hidden="true">·</span>
+                  <span>{nextLesson.estimatedMinutes}–5 min</span>
                 </span>
                 <span className="text-xs font-medium text-white/80 tabular-nums">
-                  {completedInJourney} of {journeyLessons.length} lessons
+                  {completedInJourney} of {journeyLessons.length} lessons · {activeJourney.title}
                 </span>
               </div>
 
               <div className="space-y-2">
                 <h2 className="font-display text-3xl sm:text-5xl font-medium tracking-tight leading-[1.05] text-balance">
-                  {activeJourney.title}
+                  {nextLesson.title}
                 </h2>
-                <p className="text-sm sm:text-base text-white/80 leading-relaxed max-w-xl">
-                  Up next: <span className="font-semibold text-white">{nextLesson.title}</span>
-                  <span className="text-white/70"> — {nextLesson.subtitle}</span>
+                <p className="text-sm sm:text-base text-white/85 leading-relaxed max-w-xl">
+                  {nextLesson.subtitle} · <span className="font-semibold text-[#E4C98F]">{nextLesson.scriptureFocus}</span>
                 </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-medium text-white/85">
+                {['1. Read', '2. Understand', '3. Remember', '4. Live'].map((beat) => (
+                  <span key={beat} className="rounded-full bg-white/12 px-2.5 py-0.5">
+                    {beat}
+                  </span>
+                ))}
               </div>
 
               <div className="flex items-center gap-3">
@@ -420,15 +554,15 @@ export function HomeDashboard({
                   variant="white"
                   rightIcon={<ArrowRight />}
                   rightIconMotion="arrow"
-                  className="w-full sm:w-auto sm:min-w-[200px]"
+                  className="w-full sm:w-auto sm:min-w-[220px]"
                   onClick={() => {
                     playTapSound();
                     onStartLesson(nextLesson.id);
                   }}
                 >
                   {progress.completedLessonIds.includes(nextLesson.id)
-                    ? 'Practice lesson'
-                    : 'Start learning'}
+                    ? 'Practice today’s journey'
+                    : 'Start today’s journey'}
                 </Button>
                 <div className="grid grid-cols-2 sm:flex gap-2.5 sm:gap-3">
                   <Button
@@ -459,6 +593,39 @@ export function HomeDashboard({
               </div>
             </div>
           </motion.section>
+
+          {/* Question 2: Continue reading in the Bible */}
+          <Card className="p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div className="flex items-start gap-3.5 min-w-0">
+              <div className="w-11 h-11 rounded-2xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                <BookOpen className="w-5 h-5" />
+              </div>
+              <div className="space-y-1 min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-gold-deep">
+                  Continue reading · Pick up where you stopped
+                </p>
+                <h2 className="font-display text-xl sm:text-2xl font-medium leading-tight">
+                  {lastReading.book.name} {lastReading.chapter}
+                </h2>
+                <p className="text-xs sm:text-sm text-muted-foreground tabular-nums">
+                  {readInLastBook} of {lastReading.book.chapters} chapters read in {lastReading.book.name} ·{' '}
+                  {chaptersReadCount.toLocaleString()} of {TOTAL_CANONICAL_CHAPTERS.toLocaleString()} across Scripture
+                </p>
+              </div>
+            </div>
+            <Button
+              size="md"
+              variant="outline"
+              rightIcon={<ArrowRight />}
+              className="w-full sm:w-auto shrink-0"
+              onClick={() => {
+                playTapSound();
+                onOpenBibleLocation(lastReading.book.id, lastReading.chapter);
+              }}
+            >
+              Open chapter
+            </Button>
+          </Card>
 
           {/* Goals prompt or structured plan */}
           {plan === null ? (
@@ -610,7 +777,84 @@ export function HomeDashboard({
                 );
               })}
             </div>
+
+            <div className="pt-2 border-t border-border flex items-center justify-between gap-2 text-xs">
+              <span className="inline-flex items-center gap-1.5 font-medium text-emerald-800">
+                <ShieldCheck className="w-4 h-4 text-emerald-700" />
+                <span>Grace Shields</span>
+              </span>
+              <span className="text-muted-foreground tabular-nums">
+                {streakShields} / {MAX_STREAK_SHIELDS} active
+              </span>
+            </div>
           </Card>
+
+          {/* Scripture Memory Due Card */}
+          <Card className="p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800">
+                <Brain className="w-4 h-4" />
+                <span>Scripture Memory</span>
+              </div>
+              <Badge variant={memoryDueCount > 0 ? 'brand' : 'neutral'} size="sm" radius="pill">
+                {memoryDueCount > 0 ? `${memoryDueCount} due` : 'Caught up'}
+              </Badge>
+            </div>
+            <p className="text-xs text-muted-foreground leading-relaxed">
+              {memoryDueCount > 0
+                ? 'Take 2 minutes to strengthen recall with spaced repetition.'
+                : 'Your verses are scheduled for review—practice anytime to sharpen recall.'}
+            </p>
+            <Button
+              size="sm"
+              variant={memoryDueCount > 0 ? 'default' : 'outline'}
+              className="w-full"
+              onClick={() => {
+                playTapSound();
+                onStartMemoryPractice();
+              }}
+            >
+              {memoryDueCount > 0 ? 'Practice due verses' : 'Review memory deck'}
+            </Button>
+          </Card>
+
+          {/* Recent Spiritual Journal preview */}
+          {recentJournalEntries.length > 0 && (
+            <Card className="p-5 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2 text-xs font-semibold text-emerald-800">
+                  <BookMarked className="w-4 h-4" />
+                  <span>Spiritual Journal</span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    playTapSound();
+                    onOpenJournal();
+                  }}
+                  className="text-[11px] font-semibold text-gold-deep hover:underline cursor-pointer"
+                >
+                  Open all ({recentJournalEntries.length})
+                </button>
+              </div>
+              <div className="space-y-2.5">
+                {recentJournalEntries.slice(0, 2).map((entry) => (
+                  <div
+                    key={entry.id}
+                    className="rounded-2xl bg-muted/70 px-3.5 py-2.5 space-y-1"
+                  >
+                    <div className="flex items-center justify-between gap-2 text-[11px] font-semibold text-gold-deep">
+                      <span className="truncate">{entry.reference}</span>
+                      <span className="text-muted-foreground tabular-nums shrink-0">{entry.dateKey}</span>
+                    </div>
+                    <p className="text-xs text-foreground line-clamp-2 leading-relaxed">
+                      {entry.reflection || entry.prayer}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
 
           {/* Daily goal */}
           <Card className="p-5 space-y-4">

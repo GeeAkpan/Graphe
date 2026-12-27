@@ -2,8 +2,13 @@ import { useEffect, useMemo, useState } from 'react';
 import {
   ArrowDown,
   ArrowUp,
+  BookOpen,
   CheckCircle2,
+  ChevronDown,
+  HeartHandshake,
+  PenLine,
   RotateCcw,
+  Sparkles,
   Volume2,
   VolumeX,
   X,
@@ -11,15 +16,16 @@ import {
 } from 'lucide-react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { ModernScrollIcon } from '../icons/GrapheIcons';
-import type {
-  FillBlankStep,
-  Lesson,
-  LessonStep,
-  MatchingStep,
-  MultipleChoiceStep,
-  OrderingStep,
-  ScriptureStep,
-  TrueFalseStep,
+import {
+  getLessonFormationPrompts,
+  type FillBlankStep,
+  type Lesson,
+  type LessonStep,
+  type MatchingStep,
+  type MultipleChoiceStep,
+  type OrderingStep,
+  type ScriptureStep,
+  type TrueFalseStep,
 } from '../../shared/curriculum';
 import {
   isSoundEnabled,
@@ -43,12 +49,29 @@ export type LessonAnswerRecord = Record<
   | { type: 'ordering'; order: string[] }
 >;
 
+export interface LessonCompletionPayload {
+  answers: LessonAnswerRecord;
+  reflectionNote?: string;
+  prayerNote?: string;
+  keyTruth: string;
+}
+
 interface LessonEngineProps {
   lesson: Lesson;
   alreadyCompleted: boolean;
   onExit: () => void;
-  onComplete: (answers: LessonAnswerRecord) => Promise<void>;
+  onOpenPassageInBible?: (reference: string) => void;
+  onComplete: (payload: LessonCompletionPayload) => Promise<void>;
 }
+
+type JourneyBeat = 'read' | 'understand' | 'remember' | 'live';
+
+const JOURNEY_BEATS: { id: JourneyBeat; label: string }[] = [
+  { id: 'read', label: '1. Read' },
+  { id: 'understand', label: '2. Understand' },
+  { id: 'remember', label: '3. Remember' },
+  { id: 'live', label: '4. Live' },
+];
 
 function deterministicShuffle<T>(items: T[], seedStr: string): T[] {
   const arr = [...items];
@@ -68,14 +91,22 @@ export function LessonEngine({
   lesson,
   alreadyCompleted,
   onExit,
+  onOpenPassageInBible,
   onComplete,
 }: LessonEngineProps) {
   const prefersReducedMotion = useReducedMotion();
-  const [showIntro, setShowIntro] = useState(true);
+  const [phase, setPhase] = useState<'intro' | 'steps' | 'review' | 'live'>('intro');
   const [stepIndex, setStepIndex] = useState(0);
   const [answers, setAnswers] = useState<LessonAnswerRecord>({});
+  const [missedSteps, setMissedSteps] = useState<LessonStep[]>([]);
+  const [reviewIndex, setReviewIndex] = useState(0);
   const [soundOn, setSoundOn] = useState(() => isSoundEnabled());
   const [submitting, setSubmitting] = useState(false);
+
+  // Beat 4 ("Live the Word") optional reflection state
+  const [goDeeperOpen, setGoDeeperOpen] = useState(false);
+  const [reflectionNote, setReflectionNote] = useState('');
+  const [prayerNote, setPrayerNote] = useState('');
 
   // Per-step interactive draft state
   const [mcChoice, setMcChoice] = useState<number | null>(null);
@@ -93,19 +124,41 @@ export function LessonEngine({
     reference: string;
   } | null>(null);
 
-  const currentStep: LessonStep = lesson.steps[stepIndex];
-  const progressPct = showIntro
-    ? 0
-    : Math.round(((stepIndex + (checkedState ? 1 : 0.25)) / lesson.steps.length) * 100);
+  const formation = useMemo(() => getLessonFormationPrompts(lesson), [lesson]);
+  const showIntro = phase === 'intro';
+  const currentStep: LessonStep =
+    phase === 'review' ? (missedSteps[reviewIndex] ?? lesson.steps[0]) : lesson.steps[stepIndex];
+
+  const totalUnits = lesson.steps.length + missedSteps.length + 1; // +1 for Beat 4 (Live)
+  const completedUnits =
+    phase === 'intro'
+      ? 0
+      : phase === 'steps'
+        ? stepIndex + (checkedState ? 1 : 0.25)
+        : phase === 'review'
+          ? lesson.steps.length + reviewIndex + (checkedState ? 1 : 0.35)
+          : totalUnits;
+  const progressPct = Math.min(100, Math.round((completedUnits / Math.max(1, totalUnits)) * 100));
+
+  const currentBeat: JourneyBeat =
+    phase === 'live'
+      ? 'live'
+      : phase === 'review'
+        ? 'remember'
+        : currentStep.type === 'scripture'
+          ? 'read'
+          : currentStep.type === 'fill_blank'
+            ? 'remember'
+            : 'understand';
 
   // Initialize shuffled ordering items when entering an ordering step
   const shuffledRightOptions = useMemo(() => {
-    if (currentStep.type !== 'matching') return [];
+    if (phase === 'intro' || phase === 'live' || currentStep.type !== 'matching') return [];
     return deterministicShuffle(
       currentStep.pairs.map((p) => p.right),
-      `${lesson.id}-${currentStep.id}`,
+      `${lesson.id}-${currentStep.id}-${phase}`,
     );
-  }, [currentStep, lesson.id]);
+  }, [currentStep, lesson.id, phase]);
 
   useEffect(() => {
     setMcChoice(null);
@@ -115,12 +168,11 @@ export function LessonEngine({
     setMatchedPairs({});
     setCheckedState(null);
 
-    if (currentStep.type === 'ordering') {
+    if ((phase === 'steps' || phase === 'review') && currentStep.type === 'ordering') {
       const shuffled = deterministicShuffle(
         currentStep.itemsInCorrectOrder,
-        `${lesson.id}-${currentStep.id}`,
+        `${lesson.id}-${currentStep.id}-${phase}`,
       );
-      // Ensure initial order isn't accidentally identical to solved order if > 1 item
       if (
         shuffled.length > 1 &&
         shuffled.every((v, idx) => v === currentStep.itemsInCorrectOrder[idx])
@@ -131,7 +183,7 @@ export function LessonEngine({
     } else {
       setOrderItems([]);
     }
-  }, [stepIndex, currentStep, lesson.id]);
+  }, [stepIndex, reviewIndex, phase, currentStep, lesson.id]);
 
   const toggleSound = () => {
     const next = !soundOn;
@@ -155,40 +207,49 @@ export function LessonEngine({
   const handleCheckStep = () => {
     if (currentStep.type === 'scripture') {
       playTapSound();
-      advanceStep(answers);
+      advanceStep(answers, missedSteps);
       return;
     }
 
     let isCorrect = false;
     let correctSummary = '';
-    let nextAnswers: LessonAnswerRecord = { ...answers };
+    const nextAnswers: LessonAnswerRecord = { ...answers };
+    const recordFirstAttempt = phase === 'steps';
 
     switch (currentStep.type) {
       case 'multiple_choice': {
         if (mcChoice === null) return;
         isCorrect = mcChoice === currentStep.correctIndex;
         correctSummary = currentStep.options[currentStep.correctIndex];
-        nextAnswers[currentStep.id] = { type: 'multiple_choice', selectedIndex: mcChoice };
+        if (recordFirstAttempt) {
+          nextAnswers[currentStep.id] = { type: 'multiple_choice', selectedIndex: mcChoice };
+        }
         break;
       }
       case 'true_false': {
         if (tfChoice === null) return;
         isCorrect = tfChoice === currentStep.correctAnswer;
         correctSummary = currentStep.correctAnswer ? 'True' : 'False';
-        nextAnswers[currentStep.id] = { type: 'true_false', answer: tfChoice };
+        if (recordFirstAttempt) {
+          nextAnswers[currentStep.id] = { type: 'true_false', answer: tfChoice };
+        }
         break;
       }
       case 'fill_blank': {
         if (!blankWord) return;
         isCorrect = blankWord.toLowerCase() === currentStep.correctWord.toLowerCase();
         correctSummary = currentStep.correctWord;
-        nextAnswers[currentStep.id] = { type: 'fill_blank', word: blankWord };
+        if (recordFirstAttempt) {
+          nextAnswers[currentStep.id] = { type: 'fill_blank', word: blankWord };
+        }
         break;
       }
       case 'matching': {
         isCorrect = currentStep.pairs.every((p) => matchedPairs[p.left] === p.right);
         correctSummary = currentStep.pairs.map((p) => `${p.left} → ${p.right}`).join(' · ');
-        nextAnswers[currentStep.id] = { type: 'matching', pairs: matchedPairs };
+        if (recordFirstAttempt) {
+          nextAnswers[currentStep.id] = { type: 'matching', pairs: matchedPairs };
+        }
         break;
       }
       case 'ordering': {
@@ -196,12 +257,20 @@ export function LessonEngine({
           (item, idx) => orderItems[idx] === item,
         );
         correctSummary = currentStep.itemsInCorrectOrder.join(' → ');
-        nextAnswers[currentStep.id] = { type: 'ordering', order: orderItems };
+        if (recordFirstAttempt) {
+          nextAnswers[currentStep.id] = { type: 'ordering', order: orderItems };
+        }
         break;
       }
     }
 
-    setAnswers(nextAnswers);
+    if (recordFirstAttempt) {
+      setAnswers(nextAnswers);
+      if (!isCorrect && !missedSteps.some((s) => s.id === currentStep.id)) {
+        setMissedSteps((prev) => [...prev, currentStep]);
+      }
+    }
+
     if (isCorrect) {
       playCorrectSound();
     } else {
@@ -216,15 +285,43 @@ export function LessonEngine({
     });
   };
 
-  const advanceStep = async (latestAnswers: LessonAnswerRecord) => {
-    if (stepIndex < lesson.steps.length - 1) {
-      setStepIndex((i) => i + 1);
+  const advanceStep = (latestAnswers: LessonAnswerRecord, latestMissed: LessonStep[]) => {
+    if (phase === 'steps') {
+      if (stepIndex < lesson.steps.length - 1) {
+        setStepIndex((i) => i + 1);
+        return;
+      }
+      if (latestMissed.length > 0) {
+        setReviewIndex(0);
+        setPhase('review');
+        return;
+      }
+      setPhase('live');
       return;
     }
 
+    if (phase === 'review') {
+      if (reviewIndex < latestMissed.length - 1) {
+        setReviewIndex((i) => i + 1);
+        return;
+      }
+      setPhase('live');
+      return;
+    }
+
+    void handleFinishJourney(latestAnswers);
+  };
+
+  const handleFinishJourney = async (latestAnswers: LessonAnswerRecord) => {
+    if (submitting) return;
     setSubmitting(true);
     try {
-      await onComplete(latestAnswers);
+      await onComplete({
+        answers: latestAnswers,
+        reflectionNote: reflectionNote.trim() || undefined,
+        prayerNote: prayerNote.trim() || undefined,
+        keyTruth: formation.keyTruth,
+      });
     } finally {
       setSubmitting(false);
     }
@@ -289,7 +386,22 @@ export function LessonEngine({
             )}
             {after}”
           </blockquote>
-          <p className="mt-5 text-sm font-semibold text-gold-deep tracking-wide">{step.reference}</p>
+          <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
+            <p className="text-sm font-semibold text-gold-deep tracking-wide">{step.reference}</p>
+            {onOpenPassageInBible && (
+              <Button
+                size="sm"
+                variant="ghost"
+                leftIcon={<BookOpen className="w-4 h-4" />}
+                onClick={() => {
+                  playTapSound();
+                  onOpenPassageInBible(step.reference);
+                }}
+              >
+                Open full chapter
+              </Button>
+            )}
+          </div>
         </Card>
 
         <div className="rounded-3xl bg-muted/80 p-5 sm:p-6 space-y-1.5">
@@ -654,7 +766,13 @@ export function LessonEngine({
           />
 
           <span className="text-xs font-medium text-muted-foreground tabular-nums whitespace-nowrap">
-            {showIntro ? 'Intro' : `${stepIndex + 1} of ${lesson.steps.length}`}
+            {phase === 'intro'
+              ? 'Intro'
+              : phase === 'live'
+                ? 'Live'
+                : phase === 'review'
+                  ? `Review ${reviewIndex + 1}/${missedSteps.length}`
+                  : `${stepIndex + 1} of ${lesson.steps.length}`}
           </span>
 
           <Button
@@ -666,6 +784,27 @@ export function LessonEngine({
             {soundOn ? <Volume2 /> : <VolumeX />}
           </Button>
         </div>
+
+        {/* 4-Beat Formation Rhythm Indicator */}
+        {phase !== 'intro' && (
+          <div className="max-w-3xl mx-auto px-3.5 sm:px-4 pb-2.5 flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+            {JOURNEY_BEATS.map((beat) => {
+              const active = beat.id === currentBeat;
+              return (
+                <span
+                  key={beat.id}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold whitespace-nowrap transition-colors ${
+                    active
+                      ? 'bg-emerald-800 text-ivory'
+                      : 'bg-muted/80 text-muted-foreground'
+                  }`}
+                >
+                  {beat.label}
+                </span>
+              );
+            })}
+          </div>
+        )}
       </header>
 
       {/* Main stage */}
@@ -690,7 +829,7 @@ export function LessonEngine({
                       {lesson.scriptureFocus}
                     </Badge>
                     <Badge variant="neutral" size="md" radius="pill">
-                      {lesson.estimatedMinutes} min
+                      {lesson.estimatedMinutes}–5 min
                     </Badge>
                     <Badge variant={alreadyCompleted ? 'neutral' : 'brand'} size="md" radius="pill">
                       {alreadyCompleted ? 'Review practice' : `+${lesson.xpReward} XP`}
@@ -700,30 +839,195 @@ export function LessonEngine({
                     {lesson.title}
                   </h1>
                   <p className="text-base text-muted-foreground max-w-md mx-auto text-balance">
-                    {lesson.subtitle}. Take your time. Each screen brings one clear insight or question.
+                    {lesson.subtitle}. Move gently through Read, Understand, Remember, and Live.
                   </p>
                 </div>
 
-                <Button
-                  size="lg"
-                  className="w-full sm:w-auto sm:min-w-[220px]"
+                <div className="flex flex-wrap items-center justify-center gap-2 text-xs text-muted-foreground">
+                  {JOURNEY_BEATS.map((beat) => (
+                    <span
+                      key={beat.id}
+                      className="px-3 py-1 rounded-full bg-muted font-medium"
+                    >
+                      {beat.label}
+                    </span>
+                  ))}
+                </div>
+
+                <div className="flex flex-col sm:flex-row items-center justify-center gap-3">
+                  <Button
+                    size="lg"
+                    className="w-full sm:w-auto sm:min-w-[220px]"
+                    onClick={() => {
+                      playTapSound();
+                      setPhase('steps');
+                    }}
+                  >
+                    Begin journey
+                  </Button>
+                  {onOpenPassageInBible && (
+                    <Button
+                      size="lg"
+                      variant="outline"
+                      leftIcon={<BookOpen />}
+                      onClick={() => {
+                        playTapSound();
+                        onOpenPassageInBible(lesson.scriptureFocus.split('·')[0].trim());
+                      }}
+                    >
+                      Read in Bible
+                    </Button>
+                  )}
+                </div>
+              </Card>
+            </motion.div>
+          ) : phase === 'live' ? (
+            <motion.div
+              key="lesson-live"
+              initial={prefersReducedMotion ? false : { opacity: 0, x: 16 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={prefersReducedMotion ? undefined : { opacity: 0, x: -16 }}
+              transition={{ duration: 0.22 }}
+              className="space-y-5"
+            >
+              <div className="space-y-2">
+                {eyebrow('Beat 4 · Meditate, Pray & Live the Word')}
+                <h2 className="font-display text-3xl sm:text-4xl font-medium tracking-tight leading-tight text-balance">
+                  Carry this into today
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  Pause for 30 seconds before finishing—let Scripture move from your mind into your day.
+                </p>
+              </div>
+
+              {/* Key Truth */}
+              <Card className="p-5 sm:p-7 space-y-2.5 bg-surface">
+                <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gold-deep">
+                  <Sparkles className="w-4 h-4" />
+                  <span>Remember this truth</span>
+                </div>
+                <p className="font-display text-xl sm:text-2xl leading-relaxed text-foreground">
+                  {formation.keyTruth}
+                </p>
+                <p className="text-xs font-semibold text-muted-foreground">{lesson.scriptureFocus}</p>
+              </Card>
+
+              {/* Pray + Live Grid */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="rounded-3xl bg-emerald-50/80 border border-emerald-200/80 p-5 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-emerald-800">
+                    <HeartHandshake className="w-4 h-4" />
+                    <span>Pray the Word</span>
+                  </div>
+                  <p className="font-display text-base leading-relaxed text-emerald-950 italic">
+                    “{formation.prayerStarter}”
+                  </p>
+                </div>
+
+                <div className="rounded-3xl bg-muted/80 border border-border p-5 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gold-deep">
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>Live it today</span>
+                  </div>
+                  <p className="text-sm sm:text-base leading-relaxed text-foreground">
+                    {formation.liveItStep}
+                  </p>
+                </div>
+              </div>
+
+              {/* Optional Go Deeper Reflection Toggle */}
+              <div className="rounded-3xl bg-surface border border-border overflow-hidden">
+                <button
+                  type="button"
+                  aria-expanded={goDeeperOpen}
                   onClick={() => {
                     playTapSound();
-                    setShowIntro(false);
+                    setGoDeeperOpen((v) => !v);
                   }}
+                  className="w-full px-5 py-4 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-muted/40 transition-colors"
                 >
-                  Begin lesson
-                </Button>
-              </Card>
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 rounded-xl bg-emerald-100 text-emerald-800 flex items-center justify-center shrink-0">
+                      <PenLine className="w-4 h-4" />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-display text-base font-medium text-foreground">
+                        Go deeper · Write a reflection (optional)
+                      </p>
+                      <p className="text-xs text-muted-foreground truncate">
+                        Saves privately to your Spiritual Journal
+                      </p>
+                    </div>
+                  </div>
+                  <ChevronDown
+                    className={`w-5 h-5 text-muted-foreground shrink-0 transition-transform ${
+                      goDeeperOpen ? 'rotate-180' : ''
+                    }`}
+                  />
+                </button>
+
+                {goDeeperOpen && (
+                  <div className="px-5 pb-5 pt-1 space-y-4 border-t border-border">
+                    <label className="block space-y-1.5">
+                      <span className="text-xs font-semibold text-foreground block">
+                        {formation.meditatePrompt}
+                      </span>
+                      <textarea
+                        rows={3}
+                        maxLength={1500}
+                        value={reflectionNote}
+                        onChange={(e) => setReflectionNote(e.target.value)}
+                        placeholder="Write one honest thought or takeaway from today's passage..."
+                        className="w-full [field-sizing:content] min-h-[5.5rem] max-h-60 rounded-2xl bg-ivory border border-border px-4 py-3 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-emerald-600"
+                      />
+                    </label>
+
+                    <label className="block space-y-1.5">
+                      <span className="text-xs font-semibold text-muted-foreground block">
+                        Personal prayer (optional)
+                      </span>
+                      <input
+                        type="text"
+                        maxLength={500}
+                        value={prayerNote}
+                        onChange={(e) => setPrayerNote(e.target.value)}
+                        placeholder="e.g. Lord, help me practice patience with my team today..."
+                        className="w-full min-h-[44px] rounded-2xl bg-ivory border border-border px-4 text-sm text-foreground placeholder:text-muted-foreground focus-visible:outline-2 focus-visible:outline-emerald-600"
+                      />
+                    </label>
+
+                    {onOpenPassageInBible && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        leftIcon={<BookOpen />}
+                        onClick={() => {
+                          playTapSound();
+                          onOpenPassageInBible(lesson.scriptureFocus.split('·')[0].trim());
+                        }}
+                      >
+                        Read full chapter in Bible
+                      </Button>
+                    )}
+                  </div>
+                )}
+              </div>
             </motion.div>
           ) : (
             <motion.div
-              key={currentStep.id}
+              key={`${phase}-${currentStep.id}`}
               initial={prefersReducedMotion ? false : { opacity: 0, x: 16 }}
               animate={{ opacity: 1, x: 0 }}
               exit={prefersReducedMotion ? undefined : { opacity: 0, x: -16 }}
               transition={{ duration: 0.22 }}
             >
+              {phase === 'review' && (
+                <div className="mb-4 rounded-2xl bg-gold/15 border border-gold/40 px-4 py-2.5 flex items-center gap-2.5 text-xs font-semibold text-foreground">
+                  <RotateCcw className="w-4 h-4 text-gold-deep shrink-0" />
+                  <span>Quick review — let’s lock in what you missed earlier</span>
+                </div>
+              )}
+
               {currentStep.type !== 'scripture' && !checkedState && (
                 <div className="mb-5 flex items-center gap-3">
                   <FolioMascot mood="thinking" size="xs" />
@@ -754,65 +1058,96 @@ export function LessonEngine({
           }`}
         >
           <div className="max-w-3xl mx-auto px-4 py-4 pb-safe flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            {checkedState ? (
-              <div className="flex items-start gap-3.5 flex-1">
-                <FolioMascot
-                  mood={checkedState.correct ? 'happy' : 'encouraging'}
-                  size="xs"
-                />
-                <div className="space-y-1 text-sm">
-                  <p
-                    className={`font-display text-xl font-medium ${
-                      checkedState.correct ? 'text-emerald-800' : 'text-red-800'
-                    }`}
-                  >
-                    {checkedState.correct ? 'Spot on' : 'Good try. Here’s the key:'}
-                  </p>
-                  {!checkedState.correct && (
-                    <p className="font-semibold text-foreground">
-                      Correct answer: {checkedState.correctSummary}
-                    </p>
-                  )}
-                  <p className="text-sm text-foreground/80 leading-relaxed">
-                    {checkedState.explanation}{' '}
-                    <span className="font-semibold text-foreground">({checkedState.reference})</span>
-                  </p>
+            {phase === 'live' ? (
+              <>
+                <div className="hidden sm:block text-sm text-muted-foreground">
+                  {reflectionNote.trim() || prayerNote.trim()
+                    ? 'Your reflection will be saved to your Spiritual Journal.'
+                    : 'Finished in 3 minutes? Tap complete whenever you’re ready.'}
                 </div>
-              </div>
-            ) : (
-              <div className="hidden sm:block text-sm text-muted-foreground">
-                {currentStep.type === 'scripture'
-                  ? 'Read thoughtfully, then continue when ready.'
-                  : 'Choose your answer, then check it.'}
-              </div>
-            )}
+                <Button
+                  size="lg"
+                  className="w-full sm:w-auto sm:min-w-[210px] shrink-0"
+                  loading={submitting}
+                  disabled={submitting}
+                  onClick={() => {
+                    playTapSound();
+                    void handleFinishJourney(answers);
+                  }}
+                >
+                  {submitting
+                    ? 'Saving…'
+                    : reflectionNote.trim() || prayerNote.trim()
+                      ? 'Save reflection & finish'
+                      : 'Complete journey'}
+                </Button>
+              </>
+            ) : checkedState ? (
+              <>
+                <div className="flex items-start gap-3.5 flex-1">
+                  <FolioMascot
+                    mood={checkedState.correct ? 'happy' : 'encouraging'}
+                    size="xs"
+                  />
+                  <div className="space-y-1 text-sm">
+                    <p
+                      className={`font-display text-xl font-medium ${
+                        checkedState.correct ? 'text-emerald-800' : 'text-red-800'
+                      }`}
+                    >
+                      {checkedState.correct
+                        ? phase === 'review'
+                          ? 'Locked in!'
+                          : 'Spot on'
+                        : 'Good try. Here’s the key:'}
+                    </p>
+                    {!checkedState.correct && (
+                      <p className="font-semibold text-foreground">
+                        Correct answer: {checkedState.correctSummary}
+                      </p>
+                    )}
+                    <p className="text-sm text-foreground/80 leading-relaxed">
+                      {checkedState.explanation}{' '}
+                      <span className="font-semibold text-foreground">({checkedState.reference})</span>
+                    </p>
+                  </div>
+                </div>
 
-            {checkedState ? (
-              <Button
-                size="lg"
-                className="w-full sm:w-auto sm:min-w-[180px] shrink-0"
-                loading={submitting}
-                disabled={submitting}
-                onClick={() => {
-                  playTapSound();
-                  advanceStep(answers);
-                }}
-              >
-                {submitting
-                  ? 'Saving…'
-                  : stepIndex < lesson.steps.length - 1
-                    ? 'Continue'
-                    : 'Finish lesson'}
-              </Button>
+                <Button
+                  size="lg"
+                  className="w-full sm:w-auto sm:min-w-[180px] shrink-0"
+                  loading={submitting}
+                  disabled={submitting}
+                  onClick={() => {
+                    playTapSound();
+                    advanceStep(answers, missedSteps);
+                  }}
+                >
+                  {phase === 'steps' && stepIndex === lesson.steps.length - 1
+                    ? missedSteps.length > 0
+                      ? 'Review missed'
+                      : 'Next: Live it'
+                    : phase === 'review' && reviewIndex === missedSteps.length - 1
+                      ? 'Next: Live it'
+                      : 'Continue'}
+                </Button>
+              </>
             ) : (
-              <Button
-                size="lg"
-                className="w-full sm:w-auto sm:min-w-[180px] shrink-0"
-                disabled={!canCheckCurrentStep}
-                onClick={handleCheckStep}
-              >
-                {currentStep.type === 'scripture' ? 'Continue' : 'Check answer'}
-              </Button>
+              <>
+                <div className="hidden sm:block text-sm text-muted-foreground">
+                  {currentStep.type === 'scripture'
+                    ? 'Read thoughtfully, then continue when ready.'
+                    : 'Choose your answer, then check it.'}
+                </div>
+                <Button
+                  size="lg"
+                  className="w-full sm:w-auto sm:min-w-[180px] shrink-0"
+                  disabled={!canCheckCurrentStep}
+                  onClick={handleCheckStep}
+                >
+                  {currentStep.type === 'scripture' ? 'Continue' : 'Check answer'}
+                </Button>
+              </>
             )}
           </div>
         </div>

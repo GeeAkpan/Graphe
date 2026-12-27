@@ -10,6 +10,7 @@ import {
   getBibleBundleForVersion,
   type BibleVersionId,
 } from '../src/shared/bibleVersions.ts';
+import { getBibleBookById } from '../src/shared/bibleCanon.ts';
 import {
   getBibleChapterPayload,
   getFullBibleBundlePayload,
@@ -36,6 +37,15 @@ const ttsAi = GEMINI_API_KEY
       },
     })
   : null;
+
+const companionAi = GEMINI_API_KEY
+  ? new GoogleGenAI({
+      apiKey: GEMINI_API_KEY,
+    })
+  : null;
+
+const ALLOWED_COMPANION_MODES = new Set(['explain', 'languages', 'cross_ref', 'deepen']);
+const companionCache = new Map<string, { answer: string; mode: string; reference: string }>();
 
 const ALLOWED_TTS_VOICES = new Set(['Kore', 'Zephyr', 'Charon', 'Puck', 'Fenrir']);
 const ttsAudioCache = new Map<string, { audioBase64: string; mimeType: string }>();
@@ -358,6 +368,221 @@ export function createApp() {
     } catch (err) {
       console.error('Error claiming challenge:', err);
       return res.status(500).json({ error: 'Failed to validate challenge claim.' });
+    }
+  });
+
+  app.post('/api/rewards/complete-chapter', async (req, res) => {
+    try {
+      const authHeaderPresent = Boolean(req.headers.authorization);
+      const verifiedUser = await verifyOptionalBearer(req);
+      if (authHeaderPresent && !verifiedUser) {
+        return res.status(401).json({ error: 'Invalid or expired authentication token.' });
+      }
+
+      const body = req.body as {
+        bookId?: unknown;
+        chapter?: unknown;
+        chaptersRead?: unknown;
+      };
+
+      if (typeof body.bookId !== 'string' || typeof body.chapter !== 'number') {
+        return res.status(400).json({ error: 'Invalid bookId or chapter.' });
+      }
+
+      const book = getBibleBookById(body.bookId);
+      if (!book || !Number.isInteger(body.chapter) || body.chapter < 1 || body.chapter > book.chapters) {
+        return res.status(400).json({ error: 'Chapter out of canonical range.' });
+      }
+
+      const chapterKey = `${book.id}-${body.chapter}`;
+      const claimId = `chapter__${book.id}_${body.chapter}`;
+      const existingList = Array.isArray(body.chaptersRead)
+        ? body.chaptersRead.filter((id): id is string => typeof id === 'string')
+        : [];
+      const sessionKey = verifiedUser ? `${verifiedUser.uid}:${claimId}` : null;
+      const alreadyCompleted =
+        existingList.includes(chapterKey) || (sessionKey ? sessionClaims.has(sessionKey) : false);
+
+      const xpAwarded = alreadyCompleted ? 0 : 20;
+      if (!alreadyCompleted && sessionKey) {
+        sessionClaims.add(sessionKey);
+      }
+
+      const receiptSignature = signReceipt({
+        claimId,
+        uid: verifiedUser?.uid ?? 'guest',
+        chapterKey,
+        xpAwarded,
+      });
+
+      return res.json({
+        claimId,
+        chapterKey,
+        bookId: book.id,
+        bookName: book.name,
+        chapter: body.chapter,
+        xpAwarded,
+        alreadyCompleted,
+        receiptSignature,
+        serverValidated: true,
+      });
+    } catch (err) {
+      console.error('Error completing Bible chapter:', err);
+      return res.status(500).json({ error: 'Failed to record chapter reading.' });
+    }
+  });
+
+  app.post('/api/rewards/memory-review', async (req, res) => {
+    try {
+      const authHeaderPresent = Boolean(req.headers.authorization);
+      const verifiedUser = await verifyOptionalBearer(req);
+      if (authHeaderPresent && !verifiedUser) {
+        return res.status(401).json({ error: 'Invalid or expired authentication token.' });
+      }
+
+      const body = req.body as {
+        dateKey?: unknown;
+        reviewedCount?: unknown;
+        recalledCount?: unknown;
+      };
+
+      if (typeof body.dateKey !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(body.dateKey)) {
+        return res.status(400).json({ error: 'Invalid dateKey.' });
+      }
+
+      const reviewedCount =
+        typeof body.reviewedCount === 'number' ? Math.max(1, Math.min(50, Math.round(body.reviewedCount))) : 1;
+      const recalledCount =
+        typeof body.recalledCount === 'number' ? Math.max(0, Math.min(reviewedCount, Math.round(body.recalledCount))) : 0;
+
+      const claimId = `memory__${body.dateKey}`;
+      const sessionKey = verifiedUser ? `${verifiedUser.uid}:${claimId}` : null;
+      const alreadyClaimed = sessionKey ? sessionClaims.has(sessionKey) : false;
+
+      const xpAwarded = alreadyClaimed ? 0 : Math.min(25, 10 + recalledCount * 5);
+      if (!alreadyClaimed && sessionKey) {
+        sessionClaims.add(sessionKey);
+      }
+
+      return res.json({
+        claimId,
+        dateKey: body.dateKey,
+        reviewedCount,
+        recalledCount,
+        xpAwarded,
+        alreadyClaimed,
+        receiptSignature: signReceipt({
+          claimId,
+          uid: verifiedUser?.uid ?? 'guest',
+          xpAwarded,
+          dateKey: body.dateKey,
+        }),
+        serverValidated: true,
+      });
+    } catch (err) {
+      console.error('Error recording memory review:', err);
+      return res.status(500).json({ error: 'Failed to record memory practice.' });
+    }
+  });
+
+  app.post('/api/companion/ask', async (req, res) => {
+    try {
+      const body = req.body as {
+        reference?: unknown;
+        verseText?: unknown;
+        versionCode?: unknown;
+        mode?: unknown;
+        question?: unknown;
+      };
+
+      const reference = typeof body.reference === 'string' ? body.reference.trim().slice(0, 80) : '';
+      const verseText = typeof body.verseText === 'string' ? body.verseText.trim().slice(0, 1000) : '';
+      const versionCode =
+        typeof body.versionCode === 'string' ? body.versionCode.trim().toUpperCase().slice(0, 12) : 'WEB';
+      const mode =
+        typeof body.mode === 'string' && ALLOWED_COMPANION_MODES.has(body.mode)
+          ? body.mode
+          : 'explain';
+      const customQuestion =
+        typeof body.question === 'string' ? body.question.trim().slice(0, 300) : '';
+
+      if (!reference || !verseText) {
+        return res.status(400).json({ error: 'A Scripture reference and verse text are required.' });
+      }
+
+      if (!companionAi) {
+        return res.status(503).json({
+          error:
+            'Ask GRAPHĒ AI companion is unavailable until GEMINI_API_KEY is configured on the server.',
+        });
+      }
+
+      const cacheKey = `${reference}:${versionCode}:${mode}:${customQuestion.toLowerCase()}`;
+      const cached = companionCache.get(cacheKey);
+      if (cached) {
+        return res.json({ ...cached, cached: true });
+      }
+
+      const modeInstructions: Record<string, string> = {
+        explain:
+          'Mode: EXPLAIN SCRIPTURE. Clearly explain what this passage says in its immediate biblical context, who is speaking to whom, and the main point in plain, warm language.',
+        languages:
+          'Mode: ORIGINAL LANGUAGES. Highlight 1–2 genuinely notable Hebrew (OT) or Koine Greek (NT) words in this verse, including transliteration and semantic range in biblical usage. Never invent etymologies or root claims; if uncertain about an exact term, state that honestly.',
+        cross_ref:
+          'Mode: CROSS-REFERENCE. Connect this verse to 3–4 closely related passages across the Old and New Testaments, briefly explaining how each illuminates or echoes this text.',
+        deepen:
+          'Mode: GO DEEPER. Explore the theological significance of this passage within the overarching story of Scripture, note any major historical Christian perspectives if Christians thoughtfully differ, and close with one practical question for daily living.',
+      };
+
+      const systemInstruction = [
+        'You are GRAPHĒ, a reverent, scholarly, accessible Bible study companion.',
+        'Strict editorial safeguards:',
+        '1. Never replace Scripture—always point the reader back to the biblical text itself.',
+        '2. Clearly distinguish between (a) What the Text Explicitly Says, (b) Context & Background, and (c) Reflection / Theological Interpretation.',
+        '3. Always cite the exact translation provided and real biblical references.',
+        '4. Never fabricate historical claims or Greek/Hebrew word roots.',
+        '5. Keep responses warm, concise (under 240 words), structured with short headings and bullet points, never preachy or condescending.',
+      ].join('\n');
+
+      const userPrompt = [
+        modeInstructions[mode],
+        `Passage (${versionCode}): ${reference}`,
+        `"${verseText}"`,
+        customQuestion ? `Reader's specific question: ${customQuestion}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      const response = await companionAi.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: userPrompt,
+        config: {
+          systemInstruction,
+          temperature: 0.35,
+          maxOutputTokens: 600,
+        },
+      });
+
+      const answer = response.text?.trim();
+      if (!answer) {
+        return res.status(502).json({ error: 'No explanation was returned. Please try again.' });
+      }
+
+      if (companionCache.size > 60) {
+        const first = companionCache.keys().next().value;
+        if (first) companionCache.delete(first);
+      }
+      const payload = { answer, mode, reference };
+      companionCache.set(cacheKey, payload);
+
+      return res.json({ ...payload, cached: false });
+    } catch (err) {
+      console.error('Error in Ask GRAPHĒ companion:', err);
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Unable to reach the Bible study companion right now.';
+      return res.status(500).json({ error: message });
     }
   });
 

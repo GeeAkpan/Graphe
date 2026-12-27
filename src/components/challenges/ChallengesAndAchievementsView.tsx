@@ -87,8 +87,14 @@ export function ChallengesAndAchievementsView({
 
   const getMetricProgress = (metric: 'lessons' | 'xp' | 'daily_scriptures'): number => {
     if (metric === 'xp') return progress.weeklyXp;
-    if (metric === 'lessons') return progress.completedLessonIds.length;
-    return progress.dailyScriptureDates.length;
+    if (metric === 'lessons') {
+      return progress.weeklyLessonIds
+        ? progress.weeklyLessonIds.length
+        : progress.completedLessonIds.length;
+    }
+    return progress.weeklyDailyScriptureDates
+      ? progress.weeklyDailyScriptureDates.length
+      : progress.dailyScriptureDates.filter((d) => d >= weekKey).length;
   };
 
   const renderAchievementIcon = (icon: AchievementDefinition['icon']) => {

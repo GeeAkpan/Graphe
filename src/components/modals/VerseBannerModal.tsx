@@ -89,7 +89,7 @@ const BANNER_TEMPLATES: BannerTemplate[] = [
   },
 ];
 
-const VERSION_BADGES = ['KJV', 'NKJV', 'AMP', 'NLT', 'MESSAGE', 'ESV', 'TPT', 'WEB', 'ASV', 'BBE'];
+const VERSION_BADGES = ['BSB', 'WEB', 'NET', 'LEB', 'FBV', 'KJV', 'ASV', 'BBE', 'NKJV', 'AMP', 'NLT', 'MESSAGE', 'ESV', 'TPT'];
 
 function wrapCanvasLines(
   ctx: CanvasRenderingContext2D,

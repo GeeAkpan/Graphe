@@ -1,4 +1,63 @@
 rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model (GRAPHĒ)
+// ===============================================================
+//
+// Collection: users/{userId}
+//   - uid: string (required, immutable, == userId)
+//   - displayName: string (required, 1..80)
+//   - photoURL: string (optional, <= 500)
+//   - totalXp: int (required, 0..10000000; 0 on create; +0..+150 per update)
+//   - level: int (required, 1..500; 1 on create)
+//   - currentStreak, longestStreak: int (required, 0..10000)
+//   - lastActiveDate, todayDate, weeklyStartDate: string (required, <= 20)
+//   - dailyGoalXp: int (required, 10..500)
+//   - todayXp: int (required, 0..10000)
+//   - weeklyXp: int (required, 0..100000)
+//   - activeJourneyId: string (required, valid ID <= 64)
+//   - completedLessonIds: list<string> (required, <= 200)
+//   - unlockedAchievementIds: list<string> (required, <= 100)
+//   - claimedChallengeIds: list<string> (required, <= 100)
+//   - dailyScriptureDates: list<string> (required, <= 400)
+//   - bibleGoals: list<string> (optional, <= 10)
+//   - booksRead: list<string> (optional, <= 80)
+//   - studyAlarm: map (optional, validated via isValidStudyAlarm)
+//   - streakShields: int (optional, 0..5)
+//   - lastShieldUsedDate: string (optional, <= 20)
+//   - chaptersRead: list<string> (optional, <= 1200, items <= 24 chars)
+//   - weeklyLessonIds: list<string> (optional, <= 200)
+//   - weeklyDailyScriptureDates: list<string> (optional, <= 14)
+//   - showOnLeaderboard, onboardingCompleted: bool (required)
+//   - role: 'learner' | 'admin' (required, 'learner' on create, immutable for non-admins)
+//   - createdAt, updatedAt: timestamp (required; createdAt immutable)
+//
+// Subcollection: users/{userId}/private/{docId} (docId == 'profile')
+//   - Owner/admin-only isolated PII (uid, email, createdAt, updatedAt)
+//
+// Subcollection: users/{userId}/rewardClaims/{claimId}
+//   - Write-once immutable reward ledger; activityType in
+//     ['lesson', 'daily_scripture', 'weekly_challenge', 'achievement', 'bible_chapter', 'memory_review']
+//
+// Subcollection: users/{userId}/verseAnnotations/{annotationId}
+//   - Owner-only Scripture highlights & bookmarks
+//
+// Subcollection: users/{userId}/journalEntries/{entryId}
+//   - Owner-only spiritual reflection journal entries:
+//     id, uid, dateKey (YYYY-MM-DD, len 10), reference (1..80), title (1..120),
+//     optional reflection (<= 2000), prayer (<= 1000), actionStep (<= 500),
+//     lessonId (<= 64), createdAt (immutable), updatedAt
+//
+// Collection: leaderboard/{userId}
+//   - Opt-in public leaderboard entries (no PII; list restricted to showOnLeaderboard == true)
+//
+// Collection: appConfig/{configId}
+//   - Public get, admin-only write
+//
+// Collection: admins/{adminUid}
+//   - Server-managed admin membership documents (client writes denied)
+// ===============================================================
+
 service cloud.firestore {
   match /databases/{database}/documents {
     // Global Safety Net: Default Deny
@@ -38,8 +97,17 @@ service cloud.firestore {
       );
     }
 
+    function isBoundedStringListWithItemLimit(arr, maxLen, maxItemLen) {
+      return arr is list
+        && arr.size() <= maxLen
+        && (arr.size() == 0 || (
+          arr[0] is string && arr[0].size() <= maxItemLen
+          && arr[arr.size() - 1] is string && arr[arr.size() - 1].size() <= maxItemLen
+        ));
+    }
+
     function isBoundedStringList(arr, maxLen) {
-      return arr is list && arr.size() <= maxLen && (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 120));
+      return isBoundedStringListWithItemLimit(arr, maxLen, 120);
     }
 
     function isValidStudyAlarm(alarm) {
@@ -67,7 +135,10 @@ service cloud.firestore {
           'longestStreak', 'lastActiveDate', 'dailyGoalXp', 'todayXp', 'todayDate',
           'weeklyXp', 'weeklyStartDate', 'activeJourneyId', 'completedLessonIds',
           'unlockedAchievementIds', 'claimedChallengeIds', 'dailyScriptureDates',
-          'bibleGoals', 'booksRead', 'studyAlarm', 'showOnLeaderboard', 'onboardingCompleted', 'role', 'createdAt', 'updatedAt'
+          'bibleGoals', 'booksRead', 'studyAlarm',
+          'streakShields', 'lastShieldUsedDate', 'chaptersRead',
+          'weeklyLessonIds', 'weeklyDailyScriptureDates',
+          'showOnLeaderboard', 'onboardingCompleted', 'role', 'createdAt', 'updatedAt'
         ])
         && data.uid == userId
         && isValidId(data.uid)
@@ -91,6 +162,11 @@ service cloud.firestore {
         && (!('bibleGoals' in data) || isBoundedStringList(data.bibleGoals, 10))
         && (!('booksRead' in data) || isBoundedStringList(data.booksRead, 80))
         && (!('studyAlarm' in data) || isValidStudyAlarm(data.studyAlarm))
+        && (!('streakShields' in data) || (data.streakShields is int && data.streakShields >= 0 && data.streakShields <= 5))
+        && (!('lastShieldUsedDate' in data) || (data.lastShieldUsedDate is string && data.lastShieldUsedDate.size() <= 20))
+        && (!('chaptersRead' in data) || isBoundedStringListWithItemLimit(data.chaptersRead, 1200, 24))
+        && (!('weeklyLessonIds' in data) || isBoundedStringList(data.weeklyLessonIds, 200))
+        && (!('weeklyDailyScriptureDates' in data) || isBoundedStringList(data.weeklyDailyScriptureDates, 14))
         && data.showOnLeaderboard is bool
         && data.onboardingCompleted is bool
         && data.role in ['learner', 'admin']
@@ -115,7 +191,7 @@ service cloud.firestore {
         && isValidId(data.claimId)
         && data.uid == userId
         && isValidId(data.uid)
-        && data.activityType in ['lesson', 'daily_scripture', 'weekly_challenge', 'achievement']
+        && data.activityType in ['lesson', 'daily_scripture', 'weekly_challenge', 'achievement', 'bible_chapter', 'memory_review']
         && isValidId(data.activityId) && data.activityId.size() <= 100
         && data.xpAwarded is int && data.xpAwarded >= 0 && data.xpAwarded <= 150
         && (!('accuracy' in data) || (data.accuracy is int && data.accuracy >= 0 && data.accuracy <= 100))
@@ -160,7 +236,7 @@ service cloud.firestore {
         && isValidId(data.id)
         && data.uid == userId
         && isValidId(data.uid)
-        && data.versionId in ['kjv', 'web', 'asv', 'bbe']
+        && data.versionId in ['bsb', 'web', 'net', 'leb', 'fbv', 'kjv', 'asv', 'bbe']
         && data.bookId is string && data.bookId.size() >= 2 && data.bookId.size() <= 10 && data.bookId.matches('^[a-z0-9]+$')
         && data.bookName is string && data.bookName.size() >= 1 && data.bookName.size() <= 40
         && data.chapter is int && data.chapter >= 1 && data.chapter <= 150
@@ -169,6 +245,30 @@ service cloud.firestore {
         && data.text is string && data.text.size() <= 1000
         && data.highlightColor in ['none', 'gold', 'sage', 'sky', 'rose', 'lavender']
         && data.bookmarked is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidJournalEntry(data, userId, entryId) {
+      return data.keys().hasAll([
+          'id', 'uid', 'dateKey', 'reference', 'title', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'uid', 'dateKey', 'reference', 'title',
+          'reflection', 'prayer', 'actionStep', 'lessonId',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id == entryId
+        && isValidId(data.id)
+        && data.uid == userId
+        && isValidId(data.uid)
+        && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.reference is string && data.reference.size() >= 1 && data.reference.size() <= 80
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 120
+        && (!('reflection' in data) || (data.reflection is string && data.reflection.size() <= 2000))
+        && (!('prayer' in data) || (data.prayer is string && data.prayer.size() <= 1000))
+        && (!('actionStep' in data) || (data.actionStep is string && data.actionStep.size() <= 500))
+        && (!('lessonId' in data) || (data.lessonId is string && data.lessonId.size() <= 64))
         && data.createdAt is timestamp
         && data.updatedAt is timestamp;
     }
@@ -206,9 +306,12 @@ service cloud.firestore {
               (incoming().totalXp == existing().totalXp
                 && incoming().diff(existing()).affectedKeys().hasOnly([
                   'displayName', 'photoURL', 'dailyGoalXp', 'activeJourneyId',
-                  'showOnLeaderboard', 'onboardingCompleted', 'bibleGoals', 'booksRead', 'studyAlarm', 'todayXp', 'todayDate',
-                  'weeklyXp', 'weeklyStartDate', 'currentStreak', 'longestStreak',
-                  'lastActiveDate', 'completedLessonIds', 'unlockedAchievementIds',
+                  'showOnLeaderboard', 'onboardingCompleted', 'bibleGoals', 'booksRead', 'studyAlarm',
+                  'streakShields', 'lastShieldUsedDate', 'chaptersRead',
+                  'weeklyLessonIds', 'weeklyDailyScriptureDates',
+                  'todayXp', 'todayDate', 'weeklyXp', 'weeklyStartDate',
+                  'currentStreak', 'longestStreak', 'lastActiveDate',
+                  'completedLessonIds', 'unlockedAchievementIds',
                   'claimedChallengeIds', 'dailyScriptureDates', 'updatedAt'
                 ]))
               ||
@@ -218,7 +321,10 @@ service cloud.firestore {
                   'totalXp', 'level', 'currentStreak', 'longestStreak', 'lastActiveDate',
                   'todayXp', 'todayDate', 'weeklyXp', 'weeklyStartDate',
                   'completedLessonIds', 'unlockedAchievementIds', 'claimedChallengeIds',
-                  'dailyScriptureDates', 'activeJourneyId', 'onboardingCompleted', 'updatedAt'
+                  'dailyScriptureDates', 'booksRead', 'chaptersRead',
+                  'streakShields', 'lastShieldUsedDate',
+                  'weeklyLessonIds', 'weeklyDailyScriptureDates',
+                  'activeJourneyId', 'onboardingCompleted', 'updatedAt'
                 ]))
             )
           )
@@ -289,6 +395,33 @@ service cloud.firestore {
             'highlightColor', 'bookmarked', 'text', 'reference', 'bookName', 'updatedAt'
           ]);
         allow delete: if isVerified() && isValidId(userId) && isValidId(annotationId) && (isOwner(userId) || isAdmin());
+      }
+
+      // Owner-only reflection & prayer journal entries
+      match /journalEntries/{entryId} {
+        allow get: if isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
+        allow list: if isValidId(userId) && (
+          isAdmin() || (isOwner(userId) && resource.data.uid == request.auth.uid)
+        );
+        allow create: if isVerified()
+          && isValidId(userId) && isValidId(entryId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && isValidJournalEntry(incoming(), userId, entryId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isVerified()
+          && isValidId(userId) && isValidId(entryId)
+          && isOwner(userId)
+          && isValidJournalEntry(incoming(), userId, entryId)
+          && incoming().id == existing().id
+          && incoming().uid == existing().uid
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'reference', 'title', 'reflection', 'prayer', 'actionStep', 'updatedAt'
+          ]);
+        allow delete: if isVerified() && isValidId(userId) && isValidId(entryId) && (isOwner(userId) || isAdmin());
       }
     }
 
