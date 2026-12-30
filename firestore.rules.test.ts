@@ -17,3 +17,14 @@ export const DIRTY_DOZEN_SPECS = [
   { id: 11, name: 'Hidden Leaderboard Scraping', path: 'leaderboard', operation: 'list', expected: 'PERMISSION_DENIED' },
   { id: 12, name: 'Admin Config Tampering', path: 'appConfig/challenges', operation: 'update', expected: 'PERMISSION_DENIED' },
 ];
+
+export const SPRINT1_SECURITY_SPECS = [
+  { id: 13, name: 'Cross-User Journal Read', path: 'users/victimUid/journalEntries/entry-1', operation: 'get', expected: 'PERMISSION_DENIED' },
+  { id: 14, name: 'Cross-User Journal List', path: 'users/victimUid/journalEntries', operation: 'list', expected: 'PERMISSION_DENIED' },
+  { id: 15, name: 'Journal Immutable Field Tampering', path: 'users/attackerUid/journalEntries/entry-1', operation: 'update', expected: 'PERMISSION_DENIED' },
+  { id: 16, name: 'Journal Oversized Reflection DoS', path: 'users/attackerUid/journalEntries/entry-1', operation: 'create', expected: 'PERMISSION_DENIED' },
+  { id: 17, name: 'Streak Shield Overflow', path: 'users/attackerUid', operation: 'update', expected: 'PERMISSION_DENIED' },
+  { id: 18, name: 'Unsupported Reward Activity Type', path: 'users/attackerUid/rewardClaims/custom__1', operation: 'create', expected: 'PERMISSION_DENIED' },
+  { id: 19, name: 'Valid Memory Review Reward Claim (Write-Once)', path: 'users/ownerUid/rewardClaims/memory_review__verse-1', operation: 'create', expected: 'ALLOW' },
+  { id: 20, name: 'Memory Review Reward Claim Replay', path: 'users/ownerUid/rewardClaims/memory_review__verse-1', operation: 'update', expected: 'PERMISSION_DENIED' },
+];

@@ -35,20 +35,182 @@ interface TehShrikeNode {
   value?: string;
 }
 
+interface HelloAoVerseItem {
+  type?: string;
+  number?: number;
+  content?: Array<
+    | string
+    | {
+        text?: string;
+        poem?: number;
+        lineBreak?: boolean;
+        noteId?: number;
+      }
+  >;
+}
+
+interface HelloAoChapterResponse {
+  chapter?: {
+    number?: number;
+    content?: HelloAoVerseItem[];
+  };
+}
+
 const SCROLLMAPPER_URLS: Partial<Record<BibleVersionId, string>> = {
   kjv: 'https://cdn.jsdelivr.net/gh/scrollmapper/bible_databases@master/formats/json/KJV.json',
   asv: 'https://cdn.jsdelivr.net/gh/scrollmapper/bible_databases@master/formats/json/ASV.json',
   bbe: 'https://cdn.jsdelivr.net/gh/scrollmapper/bible_databases@master/formats/json/BBE.json',
 };
 
+// Open / Public-Domain translations hosted via Free Use Bible API (bible.helloao.org)
+const HELLOAO_TRANSLATION_IDS: Record<BibleVersionId, string> = {
+  bsb: 'BSB',
+  web: 'ENGWEBP',
+  net: 'eng_net',
+  leb: 'eng_leb',
+  fbv: 'eng_fbv',
+  kjv: 'eng_kjv',
+  asv: 'eng_asv',
+  bbe: 'eng_bbe',
+};
+
+const HELLOAO_PRIMARY_VERSIONS = new Set<BibleVersionId>(['bsb', 'net', 'leb', 'fbv']);
+
 // Cached parsed whole-Bible structures keyed by versionId -> bookId -> chapterNum -> BibleVerse[]
 const fullBibleCache = new Map<BibleVersionId, Map<string, Map<number, BibleVerse[]>>>();
 const webBookCache = new Map<string, Map<number, BibleVerse[]>>();
+const helloAoChapterCache = new Map<string, BibleVerse[]>();
 const inflightFullPromises = new Map<BibleVersionId, Promise<Map<string, Map<number, BibleVerse[]>>>>();
 const inflightWebBookPromises = new Map<string, Promise<Map<number, BibleVerse[]>>>();
+const inflightHelloAoChapterPromises = new Map<string, Promise<BibleVerse[]>>();
 
 function cleanVerseText(raw: string): string {
-  return raw.replace(/\s+/g, ' ').trim();
+  return raw
+    .replace(/\s+/g, ' ')
+    .replace(/\s+([,.;:!?])/g, '$1')
+    .trim();
+}
+
+function extractHelloAoVerses(payload: HelloAoChapterResponse): BibleVerse[] {
+  const items = payload.chapter?.content;
+  if (!Array.isArray(items)) return [];
+
+  const verses: BibleVerse[] = [];
+  for (const item of items) {
+    if (item.type !== 'verse' || typeof item.number !== 'number' || !Array.isArray(item.content)) {
+      continue;
+    }
+    const parts: string[] = [];
+    for (const part of item.content) {
+      if (typeof part === 'string') {
+        parts.push(part);
+      } else if (part && typeof part === 'object') {
+        if (typeof part.text === 'string') {
+          parts.push(part.text);
+        } else if (part.lineBreak) {
+          parts.push(' ');
+        }
+      }
+    }
+    const text = cleanVerseText(parts.join(' '));
+    if (text) {
+      verses.push({ verse: item.number, text });
+    }
+  }
+  verses.sort((a, b) => a.verse - b.verse);
+  return verses;
+}
+
+async function fetchHelloAoChapter(
+  versionId: BibleVersionId,
+  book: BibleBookInfo,
+  chapterNum: number,
+): Promise<BibleVerse[]> {
+  const cacheKey = `${versionId}:${book.id}:${chapterNum}`;
+  const cached = helloAoChapterCache.get(cacheKey);
+  if (cached) return cached;
+
+  const inflight = inflightHelloAoChapterPromises.get(cacheKey);
+  if (inflight) return inflight;
+
+  const translationId = HELLOAO_TRANSLATION_IDS[versionId];
+  const url = `https://bible.helloao.org/api/${translationId}/${book.id.toUpperCase()}/${chapterNum}.json`;
+
+  const promise = (async () => {
+    const res = await fetch(url);
+    if (!res.ok) {
+      throw new Error(`Failed loading ${versionId.toUpperCase()} ${book.name} ${chapterNum} (${res.status})`);
+    }
+    const payload = (await res.json()) as HelloAoChapterResponse;
+    const verses = extractHelloAoVerses(payload);
+    if (verses.length === 0) {
+      throw new Error(`No verses found for ${versionId.toUpperCase()} ${book.name} ${chapterNum}`);
+    }
+    if (helloAoChapterCache.size > 400) {
+      const firstKey = helloAoChapterCache.keys().next().value;
+      if (firstKey) helloAoChapterCache.delete(firstKey);
+    }
+    helloAoChapterCache.set(cacheKey, verses);
+    return verses;
+  })();
+
+  inflightHelloAoChapterPromises.set(cacheKey, promise);
+  try {
+    return await promise;
+  } finally {
+    inflightHelloAoChapterPromises.delete(cacheKey);
+  }
+}
+
+async function fetchFullHelloAoBible(
+  versionId: BibleVersionId,
+): Promise<Map<string, Map<number, BibleVerse[]>>> {
+  const cached = fullBibleCache.get(versionId);
+  if (cached) return cached;
+
+  const inflight = inflightFullPromises.get(versionId);
+  if (inflight) return inflight;
+
+  const promise = (async () => {
+    const bookMap = new Map<string, Map<number, BibleVerse[]>>();
+    const allTasks: { book: BibleBookInfo; chapter: number }[] = [];
+    for (const book of BIBLE_BOOKS) {
+      bookMap.set(book.id, new Map<number, BibleVerse[]>());
+      for (let ch = 1; ch <= book.chapters; ch++) {
+        allTasks.push({ book, chapter: ch });
+      }
+    }
+
+    const batchSize = 36;
+    for (let i = 0; i < allTasks.length; i += batchSize) {
+      const batch = allTasks.slice(i, i + batchSize);
+      const results = await Promise.all(
+        batch.map(async (item) => {
+          try {
+            const verses = await fetchHelloAoChapter(versionId, item.book, item.chapter);
+            return { bookId: item.book.id, chapter: item.chapter, verses };
+          } catch {
+            return null;
+          }
+        }),
+      );
+      for (const res of results) {
+        if (res && res.verses.length > 0) {
+          bookMap.get(res.bookId)?.set(res.chapter, res.verses);
+        }
+      }
+    }
+
+    fullBibleCache.set(versionId, bookMap);
+    return bookMap;
+  })();
+
+  inflightFullPromises.set(versionId, promise);
+  try {
+    return await promise;
+  } finally {
+    inflightFullPromises.delete(versionId);
+  }
 }
 
 async function fetchScrollmapperBible(
@@ -186,8 +348,12 @@ async function fetchFullWebBible(): Promise<Map<string, Map<number, BibleVerse[]
   try {
     return await promise;
   } finally {
-    inflightFullPromises.delete('web');
+    inflightFullPromises.delete(versionIdOrWeb());
   }
+}
+
+function versionIdOrWeb(): BibleVersionId {
+  return 'web';
 }
 
 function getBundledFallbackChapter(
@@ -222,40 +388,41 @@ export async function getBibleChapterPayload(
     throw new Error(`Chapter must be between 1 and ${book.chapters} for ${book.name}.`);
   }
 
+  let verses: BibleVerse[] | undefined;
+
   try {
-    let verses: BibleVerse[] | undefined;
-    if (versionId === 'web') {
+    if (HELLOAO_PRIMARY_VERSIONS.has(versionId)) {
+      verses =
+        fullBibleCache.get(versionId)?.get(book.id)?.get(chapterNum) ??
+        (await fetchHelloAoChapter(versionId, book, chapterNum));
+    } else if (versionId === 'web') {
       const chaptersMap = fullBibleCache.get('web')?.get(book.id) ?? (await fetchWebBook(book));
       verses = chaptersMap.get(chapterNum);
     } else {
-      const bookMap = await fetchScrollmapperBible(versionId);
+      const bookMap = await fetchScrollmapperBible(versionId as 'kjv' | 'asv' | 'bbe');
       verses = bookMap.get(book.id)?.get(chapterNum);
     }
+  } catch {
+    // Fallback to HelloAO Free Use Bible API for any version if primary CDN fails
+    try {
+      verses = await fetchHelloAoChapter(versionId, book, chapterNum);
+    } catch {
+      verses = undefined;
+    }
+  }
 
-    if (verses && verses.length > 0) {
-      const bundled = getBundledFallbackChapter(versionId, book.id, chapterNum);
-      return {
-        id: `${book.id}-${chapterNum}`,
-        bookId: book.id,
-        book: book.name,
-        chapter: chapterNum,
-        totalChapters: book.chapters,
-        versionId,
-        title: bundled?.title ?? `${book.name} Chapter ${chapterNum}`,
-        verses,
-      };
-    }
-  } catch (err) {
-    const fallback = getBundledFallbackChapter(versionId, book.id, chapterNum);
-    if (fallback) {
-      return {
-        ...fallback,
-        bookId: book.id,
-        totalChapters: book.chapters,
-        versionId,
-      };
-    }
-    throw err;
+  if (verses && verses.length > 0) {
+    const bundled = getBundledFallbackChapter(versionId, book.id, chapterNum);
+    return {
+      id: `${book.id}-${chapterNum}`,
+      bookId: book.id,
+      book: book.name,
+      chapter: chapterNum,
+      totalChapters: book.chapters,
+      versionId,
+      title: bundled?.title ?? `${book.name} Chapter ${chapterNum}`,
+      verses,
+    };
   }
 
   const fallback = getBundledFallbackChapter(versionId, book.id, chapterNum);
@@ -267,6 +434,7 @@ export async function getBibleChapterPayload(
       versionId,
     };
   }
+
   throw new Error(`Chapter ${book.name} ${chapterNum} is currently unavailable.`);
 }
 
@@ -275,10 +443,11 @@ export async function getFullBibleBundlePayload(
 ): Promise<BibleVersionBundle> {
   const metadata = BIBLE_VERSIONS.find((v) => v.id === versionId) ?? BIBLE_VERSIONS[0];
   try {
-    const bookMap =
-      versionId === 'web'
+    const bookMap = HELLOAO_PRIMARY_VERSIONS.has(versionId)
+      ? await fetchFullHelloAoBible(versionId)
+      : versionId === 'web'
         ? await fetchFullWebBible()
-        : await fetchScrollmapperBible(versionId);
+        : await fetchScrollmapperBible(versionId as 'kjv' | 'asv' | 'bbe');
 
     const chapters: BibleChapterBundle[] = [];
     for (const book of BIBLE_BOOKS) {

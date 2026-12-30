@@ -129,7 +129,7 @@ export function BibleGoalsModal({
   return (
     <AnimatePresence>
       <div
-        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0F2B1F]/65 backdrop-blur-sm overflow-y-auto"
+        className="fixed inset-0 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 bg-emerald-950/65 backdrop-blur-sm overflow-y-auto"
         role="dialog"
         aria-modal="true"
         aria-labelledby="bible-goals-title"
@@ -139,19 +139,19 @@ export function BibleGoalsModal({
           animate={{ opacity: 1, y: 0 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
           transition={{ duration: 0.24 }}
-          className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl bg-[#FCF9F2] border-t-2 sm:border-2 border-[#173D2D]/15 shadow-2xl overflow-hidden sm:my-auto max-h-[92dvh] flex flex-col"
+          className="w-full sm:max-w-2xl rounded-t-3xl sm:rounded-3xl bg-surface border-t-2 sm:border-2 border-border shadow-2xl overflow-hidden sm:my-auto max-h-[92dvh] flex flex-col"
         >
           {/* Header */}
-          <div className="bg-[#173D2D] px-4 sm:px-6 pt-3 pb-4 sm:py-5 text-[#F5F0E5] shrink-0">
+          <div className="bg-emerald-800 px-4 sm:px-6 pt-3 pb-4 sm:py-5 text-ivory shrink-0">
             <div className="sm:hidden w-10 h-1.5 rounded-full bg-white/25 mx-auto mb-3" />
             <div className="flex items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <FolioMascot mood={step === 'goals' ? 'waving' : 'thinking'} size="xs" />
                 <div className="min-w-0">
-                  <div className="text-[11px] font-bold text-[#C5A46D]">
+                  <div className="text-[11px] font-bold text-gold">
                     {step === 'goals' ? 'Step 1 of 2 · Study Goals' : 'Step 2 of 2 · 5 Bible Categories'}
                   </div>
-                  <h2 id="bible-goals-title" className="font-display text-base sm:text-xl font-extrabold leading-snug">
+                  <h2 id="bible-goals-title" className="font-display text-base sm:text-xl font-medium leading-snug">
                     {step === 'goals'
                       ? 'What are your Bible goals?'
                       : 'Which books of the Bible have you read?'}
@@ -162,7 +162,7 @@ export function BibleGoalsModal({
                 type="button"
                 onClick={onClose}
                 aria-label="Close personalization modal"
-                className="w-11 h-11 rounded-xl hover:bg-white/10 flex items-center justify-center text-[#F5F0E5] cursor-pointer shrink-0"
+                className="w-11 h-11 rounded-xl hover:bg-white/10 flex items-center justify-center text-ivory cursor-pointer shrink-0"
               >
                 <X className="w-5 h-5" />
               </button>
@@ -172,7 +172,7 @@ export function BibleGoalsModal({
           <form onSubmit={handleFinish} className="p-4 sm:p-6 pb-safe space-y-5 overflow-y-auto flex-1">
             {step === 'goals' ? (
               <>
-                <p className="text-xs sm:text-sm text-[#252A26]/80">
+                <p className="text-xs sm:text-sm text-muted-foreground">
                   Pick one or more goals across our 5 learning categories. Next, we’ll ask which books you’ve read so we can structure your study plan.
                 </p>
 
@@ -186,31 +186,31 @@ export function BibleGoalsModal({
                         onClick={() => toggleGoal(goal.goalLabel)}
                         className={`w-full p-3.5 rounded-2xl border-2 text-left flex items-center gap-3.5 transition-all cursor-pointer ${
                           selected
-                            ? 'bg-[#E5F4EC] border-[#1E7F4F] text-[#173D2D]'
-                            : 'bg-[#F5F0E5] border-[#173D2D]/12 text-[#252A26] hover:border-[#173D2D]/35'
+                            ? 'bg-emerald-50 border-emerald-600 text-foreground'
+                            : 'bg-ivory border-border text-foreground hover:border-border'
                         }`}
                       >
                         <div
                           className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${
-                            selected ? 'bg-[#1E7F4F]' : 'bg-[#FCF9F2]'
+                            selected ? 'bg-emerald-600' : 'bg-surface'
                           }`}
                         >
                           <ModernCompassIcon size={22} />
                         </div>
                         <div className="flex-1 min-w-0">
-                          <div className="text-[11px] font-bold text-[#A68449]">
+                          <div className="text-[11px] font-bold text-gold-deep">
                             {goal.categoryLabel}
                           </div>
-                          <p className="font-display text-sm font-bold text-[#173D2D]">
+                          <p className="font-display text-sm font-bold text-foreground">
                             {goal.goalLabel}
                           </p>
-                          <p className="text-xs text-[#252A26]/75 mt-0.5">{goal.description}</p>
+                          <p className="text-xs text-muted-foreground mt-0.5">{goal.description}</p>
                         </div>
                         <div
                           className={`w-6 h-6 rounded-full border-2 flex items-center justify-center shrink-0 ${
                             selected
-                              ? 'bg-[#1E7F4F] border-[#1E7F4F] text-white'
-                              : 'border-[#173D2D]/25'
+                              ? 'bg-emerald-600 border-emerald-600 text-white'
+                              : 'border-border'
                           }`}
                         >
                           {selected && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -222,7 +222,7 @@ export function BibleGoalsModal({
 
                 {/* Custom Goal */}
                 <div className="space-y-1.5">
-                  <label htmlFor="custom-bible-goal" className="text-xs font-bold text-[#173D2D]/80 block">
+                  <label htmlFor="custom-bible-goal" className="text-xs font-bold text-muted-foreground block">
                     Or add your own Bible goal (optional)
                   </label>
                   <div className="flex gap-2">
@@ -239,13 +239,13 @@ export function BibleGoalsModal({
                         }
                       }}
                       placeholder="e.g. Memorize Psalm 23 or read through Acts"
-                      className="flex-1 min-h-[44px] rounded-xl bg-[#F5F0E5] border border-[#173D2D]/20 px-3.5 text-sm text-[#252A26]"
+                      className="flex-1 min-h-[44px] rounded-xl bg-ivory border border-border px-3.5 text-sm text-foreground"
                     />
                     <button
                       type="button"
                       onClick={handleAddCustom}
                       disabled={!customGoal.trim()}
-                      className="min-h-[44px] px-4 rounded-xl bg-[#DCE5D9] hover:bg-[#B9CBB4] disabled:opacity-40 text-xs font-bold text-[#173D2D] cursor-pointer"
+                      className="min-h-[44px] px-4 rounded-xl bg-emerald-100 hover:bg-emerald-200 disabled:opacity-40 text-xs font-bold text-foreground cursor-pointer"
                     >
                       Add
                     </button>
@@ -254,7 +254,7 @@ export function BibleGoalsModal({
 
                 {/* Daily Pace */}
                 <div className="space-y-2">
-                  <span className="text-xs font-bold text-[#173D2D]/80 block">Daily Study Pace</span>
+                  <span className="text-xs font-bold text-muted-foreground block">Daily Study Pace</span>
                   <div className="grid grid-cols-3 gap-2.5">
                     {[
                       { xp: 30, label: 'Gentle', sub: '3 min/day' },
@@ -270,11 +270,11 @@ export function BibleGoalsModal({
                         }}
                         className={`min-h-[56px] p-2.5 rounded-2xl border-2 text-center transition-all cursor-pointer ${
                           dailyGoalXp === tier.xp
-                            ? 'bg-[#173D2D] border-[#173D2D] text-[#F5F0E5]'
-                            : 'bg-[#F5F0E5] border-[#173D2D]/15 text-[#173D2D] hover:border-[#173D2D]/40'
+                            ? 'bg-emerald-800 border-border text-ivory'
+                            : 'bg-ivory border-border text-foreground hover:border-border'
                         }`}
                       >
-                        <div className="font-display text-sm font-extrabold">{tier.label}</div>
+                        <div className="font-display text-sm font-medium">{tier.label}</div>
                         <div className="text-[11px] opacity-80 tabular-nums">
                           {tier.xp} XP · {tier.sub}
                         </div>
@@ -290,16 +290,16 @@ export function BibleGoalsModal({
                     if (customGoal.trim()) handleAddCustom();
                     setStep('books');
                   }}
-                  className="w-full min-h-[48px] rounded-2xl bg-[#173D2D] hover:bg-[#235741] text-[#F5F0E5] font-display font-extrabold text-base border-b-4 border-[#0F2B1F] transition-all cursor-pointer inline-flex items-center justify-center gap-2"
+                  className="w-full min-h-[48px] rounded-2xl bg-emerald-800 hover:bg-emerald-700 text-ivory font-display font-medium text-base border-emerald-950 transition-all cursor-pointer inline-flex items-center justify-center gap-2"
                 >
                   <span>Next: Books You’ve Read</span>
-                  <ArrowRight className="w-5 h-5 text-[#C5A46D]" />
+                  <ArrowRight className="w-5 h-5 text-gold" />
                 </button>
               </>
             ) : (
               <>
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="text-xs sm:text-sm text-[#252A26]/80">
+                  <p className="text-xs sm:text-sm text-muted-foreground">
                     Tap any books you’ve already read across these <strong>5 categories</strong>—we’ll structure your goals around what’s next.
                   </p>
                   {booksRead.length > 0 && (
@@ -309,7 +309,7 @@ export function BibleGoalsModal({
                         playTapSound();
                         setBooksRead([]);
                       }}
-                      className="text-xs font-bold text-[#173D2D] hover:underline cursor-pointer"
+                      className="text-xs font-bold text-foreground hover:underline cursor-pointer"
                     >
                       Clear ({booksRead.length})
                     </button>
@@ -325,21 +325,21 @@ export function BibleGoalsModal({
                     return (
                       <div
                         key={category.id}
-                        className="rounded-2xl bg-[#F5F0E5] border border-[#173D2D]/12 p-4 space-y-3"
+                        className="rounded-2xl bg-ivory border border-border p-4 space-y-3"
                       >
                         <div className="flex flex-wrap items-center justify-between gap-2">
                           <div>
-                            <h3 className="font-display text-sm font-extrabold text-[#173D2D]">
+                            <h3 className="font-display text-sm font-medium text-foreground">
                               {category.title}
                             </h3>
-                            <p className="text-[11px] text-[#252A26]/70">
+                            <p className="text-[11px] text-muted-foreground">
                               {category.subtitle} · {readInCat}/{category.books.length} read
                             </p>
                           </div>
                           <button
                             type="button"
                             onClick={() => toggleCategoryAll(category.books)}
-                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-[#FCF9F2] border border-[#173D2D]/15 hover:border-[#173D2D]/40 text-[11px] font-bold text-[#173D2D] cursor-pointer whitespace-nowrap"
+                            className="min-h-[36px] px-3 py-1.5 rounded-xl bg-surface border border-border hover:border-border text-[11px] font-bold text-foreground cursor-pointer whitespace-nowrap"
                           >
                             {allSelected ? 'Unselect All' : 'Select Category'}
                           </button>
@@ -355,8 +355,8 @@ export function BibleGoalsModal({
                                 onClick={() => toggleBook(book)}
                                 className={`min-h-[40px] px-3 py-1.5 rounded-xl text-xs font-bold border transition-all cursor-pointer inline-flex items-center gap-1.5 ${
                                   active
-                                    ? 'bg-[#1E7F4F] border-[#1E7F4F] text-white'
-                                    : 'bg-[#FCF9F2] border-[#173D2D]/15 text-[#252A26] hover:border-[#173D2D]/45'
+                                    ? 'bg-emerald-600 border-emerald-600 text-white'
+                                    : 'bg-surface border-border text-foreground hover:border-border'
                                 }`}
                               >
                                 {active && <Check className="w-3.5 h-3.5 stroke-[2.75]" />}
@@ -371,15 +371,15 @@ export function BibleGoalsModal({
                 </div>
 
                 {/* Live Structured Plan Preview */}
-                <div className="rounded-2xl bg-[#DCE5D9]/65 border border-[#173D2D]/15 p-4 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-extrabold text-[#173D2D]">
+                <div className="rounded-2xl bg-emerald-100/65 border border-border p-4 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-medium text-foreground">
                     <ModernSparklesIcon size={18} />
                     <span>How Your Goals Will Be Structured</span>
                   </div>
-                  <p className="text-xs text-[#252A26]/85 leading-relaxed">
+                  <p className="text-xs text-muted-foreground leading-relaxed">
                     {previewPlan.focusSummary}
                   </p>
-                  <div className="text-xs font-bold text-[#173D2D] flex items-center gap-1.5 pt-1">
+                  <div className="text-xs font-bold text-foreground flex items-center gap-1.5 pt-1">
                     <ModernBookIcon size={16} />
                     <span>Recommended Starting Journey: {previewPlan.recommendedJourneyTitle}</span>
                   </div>
@@ -392,7 +392,7 @@ export function BibleGoalsModal({
                       playTapSound();
                       setStep('goals');
                     }}
-                    className="min-h-[48px] px-4 rounded-2xl bg-[#F5F0E5] border border-[#173D2D]/20 text-[#173D2D] font-display font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer"
+                    className="min-h-[48px] px-4 rounded-2xl bg-ivory border border-border text-foreground font-display font-bold text-sm inline-flex items-center gap-1.5 cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" />
                     <span>Back</span>
@@ -401,7 +401,7 @@ export function BibleGoalsModal({
                   <button
                     type="submit"
                     disabled={saving}
-                    className="flex-1 min-h-[48px] rounded-2xl bg-[#C5A46D] hover:bg-[#D2B37E] disabled:opacity-45 text-[#173D2D] font-display font-extrabold text-base border-b-4 border-[#97763E] transition-all cursor-pointer"
+                    className="flex-1 min-h-[48px] rounded-2xl bg-gold hover:bg-gold disabled:opacity-45 text-foreground font-display font-medium text-base border-gold-deep transition-all cursor-pointer"
                   >
                     {saving ? 'Structuring Your Plan...' : 'Save & Structure My Goals'}
                   </button>

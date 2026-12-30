@@ -1,4 +1,4 @@
-export type BibleVersionId = 'kjv' | 'web' | 'asv' | 'bbe';
+export type BibleVersionId = 'bsb' | 'web' | 'net' | 'leb' | 'fbv' | 'kjv' | 'asv' | 'bbe';
 
 export interface BibleVerse {
   verse: number;
@@ -32,14 +32,14 @@ export interface BibleVersionBundle {
 
 export const BIBLE_VERSIONS: BibleVersionMetadata[] = [
   {
-    id: 'kjv',
-    code: 'KJV',
-    name: 'King James Version',
-    year: '1769',
-    style: 'Classic Poetic English',
+    id: 'bsb',
+    code: 'BSB',
+    name: 'Berean Standard Bible',
+    year: '2020',
+    style: 'Clear Modern Standard',
     description:
-      'Timeless literary cadence treasured for memorization, Psalms, and historic English phrasing.',
-    license: 'Public Domain',
+      'Crisp, natural contemporary English balancing word-for-word accuracy with smooth readability.',
+    license: 'Public Domain (CC0)',
   },
   {
     id: 'web',
@@ -49,6 +49,46 @@ export const BIBLE_VERSIONS: BibleVersionMetadata[] = [
     style: 'Modern Readable English',
     description:
       'Clear, natural contemporary English updated directly from classic manuscript traditions.',
+    license: 'Public Domain',
+  },
+  {
+    id: 'net',
+    code: 'NET',
+    name: 'New English Translation',
+    year: '2019',
+    style: 'Modern Scholarly',
+    description:
+      'Fresh scholarly translation from the original Hebrew, Aramaic, and Greek manuscripts.',
+    license: 'Open License',
+  },
+  {
+    id: 'leb',
+    code: 'LEB',
+    name: 'Lexham English Bible',
+    year: '2012',
+    style: 'Modern Literal Study',
+    description:
+      'Transparent, close-to-the-original English translation crafted for careful Bible study.',
+    license: 'Open License',
+  },
+  {
+    id: 'fbv',
+    code: 'FBV',
+    name: 'Free Bible Version',
+    year: '2018',
+    style: 'Warm Contemporary',
+    description:
+      'Everyday conversational English designed to make Scripture immediately clear and personal.',
+    license: 'Open License (CC BY-SA)',
+  },
+  {
+    id: 'kjv',
+    code: 'KJV',
+    name: 'King James Version',
+    year: '1769',
+    style: 'Classic Poetic English',
+    description:
+      'Timeless literary cadence treasured for memorization, Psalms, and historic English phrasing.',
     license: 'Public Domain',
   },
   {
@@ -73,7 +113,7 @@ export const BIBLE_VERSIONS: BibleVersionMetadata[] = [
   },
 ];
 
-const CHAPTERS_BY_VERSION: Record<BibleVersionId, BibleChapterBundle[]> = {
+const CHAPTERS_BY_VERSION: Partial<Record<BibleVersionId, BibleChapterBundle[]>> = {
   kjv: [
     {
       id: 'gen-1',
@@ -454,7 +494,7 @@ const CHAPTERS_BY_VERSION: Record<BibleVersionId, BibleChapterBundle[]> = {
 
 export function getBibleBundleForVersion(versionId: BibleVersionId): BibleVersionBundle {
   const metadata = BIBLE_VERSIONS.find((v) => v.id === versionId) ?? BIBLE_VERSIONS[0];
-  const chapters = CHAPTERS_BY_VERSION[metadata.id] ?? CHAPTERS_BY_VERSION.kjv;
+  const chapters = CHAPTERS_BY_VERSION[metadata.id] ?? CHAPTERS_BY_VERSION.web ?? [];
   return {
     metadata,
     chapters,

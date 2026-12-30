@@ -58,7 +58,7 @@ export function AlarmRingingModal({
   return (
     <AnimatePresence>
       <div
-        className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-[#0F2B1F]/75 backdrop-blur-md"
+        className="fixed inset-0 z-[60] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-emerald-950/75 backdrop-blur-md"
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="alarm-ring-title"
@@ -68,9 +68,9 @@ export function AlarmRingingModal({
           animate={{ opacity: 1, y: 0 }}
           exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 18 }}
           transition={{ duration: 0.25 }}
-          className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-[#FCF9F2] border-t-2 sm:border-2 border-[#C5A46D] shadow-2xl overflow-hidden text-center max-h-[92dvh] flex flex-col"
+          className="w-full sm:max-w-md rounded-t-3xl sm:rounded-3xl bg-surface border-t-2 sm:border-2 border-gold shadow-2xl overflow-hidden text-center max-h-[92dvh] flex flex-col"
         >
-          <div className="bg-gradient-to-br from-[#173D2D] via-[#1E4C38] to-[#235741] px-5 sm:px-6 pt-4 sm:pt-7 pb-5 sm:pb-6 text-[#F5F0E5] space-y-3 shrink-0">
+          <div className="bg-gradient-to-br from-[#173D2D] via-[#1E4C38] to-[#235741] px-5 sm:px-6 pt-4 sm:pt-7 pb-5 sm:pb-6 text-ivory space-y-3 shrink-0">
             <div className="sm:hidden w-10 h-1.5 rounded-full bg-white/25 mx-auto mb-2" />
             <div className="flex justify-center items-center gap-3">
               <motion.div
@@ -86,27 +86,27 @@ export function AlarmRingingModal({
               <FolioMascot mood="celebrating" size="sm" />
             </div>
 
-            <div className="text-xs font-bold text-[#C5A46D] uppercase tracking-wider">
+            <div className="text-xs font-bold text-gold uppercase tracking-wider">
               {plan.title} · {formatAlarmTimeDisplay(alarm.time)}
             </div>
 
-            <h2 id="alarm-ring-title" className="font-display text-xl sm:text-2xl font-extrabold">
+            <h2 id="alarm-ring-title" className="font-display text-xl sm:text-2xl font-medium">
               Time for Scripture Study!
             </h2>
-            <p className="text-sm text-[#DCE5D9]">
+            <p className="text-sm text-emerald-100">
               {alarm.label || 'Your scheduled GRAPHĒ session is ringing.'}
             </p>
           </div>
 
           <div className="p-4 sm:p-6 pb-safe space-y-4 sm:space-y-5 overflow-y-auto">
-            <div className="rounded-2xl bg-[#F5F0E5] border border-[#173D2D]/12 px-4 py-3 flex items-center justify-between gap-3 text-left">
+            <div className="rounded-2xl bg-ivory border border-border px-4 py-3 flex items-center justify-between gap-3 text-left">
               <div>
-                <p className="text-[11px] font-bold text-[#A68449]">Up Next</p>
-                <p className="font-display text-sm font-extrabold text-[#173D2D]">
+                <p className="text-[11px] font-bold text-gold-deep">Up Next</p>
+                <p className="font-display text-sm font-medium text-foreground">
                   {nextLessonTitle}
                 </p>
               </div>
-              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[#D96B27] tabular-nums shrink-0">
+              <div className="inline-flex items-center gap-1.5 text-xs font-medium text-orange-500 tabular-nums shrink-0">
                 <ModernStreakIcon size={18} />
                 <span>{currentStreak}d streak</span>
               </div>
@@ -118,7 +118,7 @@ export function AlarmRingingModal({
                 stopAlarmRing();
                 onStartLesson();
               }}
-              className="w-full min-h-[50px] px-6 rounded-2xl bg-[#C5A46D] hover:bg-[#D2B37E] text-[#173D2D] font-display font-extrabold text-base border-b-4 border-[#97763E] inline-flex items-center justify-center gap-2 cursor-pointer transition-all"
+              className="w-full min-h-[50px] px-6 rounded-2xl bg-gold hover:bg-gold text-foreground font-display font-medium text-base border-gold-deep inline-flex items-center justify-center gap-2 cursor-pointer transition-all"
             >
               <span>Start Lesson Now</span>
               <ArrowRight className="w-5 h-5" />
@@ -131,9 +131,9 @@ export function AlarmRingingModal({
                   stopAlarmRing();
                   onSnooze();
                 }}
-                className="min-h-[44px] px-4 rounded-xl bg-[#F5F0E5] border border-[#173D2D]/20 hover:border-[#173D2D]/45 text-xs font-bold text-[#173D2D] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-4 rounded-xl bg-ivory border border-border hover:border-border text-xs font-bold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <Clock className="w-4 h-4 text-[#A68449]" />
+                <Clock className="w-4 h-4 text-gold-deep" />
                 <span>Snooze 5 min</span>
               </button>
 
@@ -143,9 +143,9 @@ export function AlarmRingingModal({
                   stopAlarmRing();
                   onDismiss();
                 }}
-                className="min-h-[44px] px-4 rounded-xl bg-[#F5F0E5] border border-[#173D2D]/20 hover:border-[#173D2D]/45 text-xs font-bold text-[#252A26] inline-flex items-center justify-center gap-1.5 cursor-pointer"
+                className="min-h-[44px] px-4 rounded-xl bg-ivory border border-border hover:border-border text-xs font-bold text-foreground inline-flex items-center justify-center gap-1.5 cursor-pointer"
               >
-                <VolumeX className="w-4 h-4 text-[#C63D3D]" />
+                <VolumeX className="w-4 h-4 text-red-600" />
                 <span>Dismiss</span>
               </button>
             </div>

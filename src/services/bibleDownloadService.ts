@@ -41,8 +41,12 @@ export interface StoredBibleRecord {
 
 export async function listOfflineBibleVersions(): Promise<Record<BibleVersionId, StoredBibleRecord | null>> {
   const result: Record<BibleVersionId, StoredBibleRecord | null> = {
-    kjv: null,
+    bsb: null,
     web: null,
+    net: null,
+    leb: null,
+    fbv: null,
+    kjv: null,
     asv: null,
     bbe: null,
   };
@@ -190,12 +194,12 @@ export function exportBibleBundleToTxt(bundle: BibleVersionBundle): void {
 }
 
 export function getPreferredBibleVersion(): BibleVersionId {
-  if (typeof window === 'undefined') return 'web';
+  if (typeof window === 'undefined') return 'bsb';
   const stored = window.localStorage.getItem(PREFERRED_VERSION_KEY);
   if (stored && BIBLE_VERSIONS.some((v) => v.id === stored)) {
     return stored as BibleVersionId;
   }
-  return 'web';
+  return 'bsb';
 }
 
 export function setPreferredBibleVersion(versionId: BibleVersionId): void {

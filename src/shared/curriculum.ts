@@ -100,8 +100,39 @@ export interface Unit {
   lessons: Lesson[];
 }
 
+export type LearningLevelId = 'discover' | 'understand' | 'deepen';
+
+export interface LearningLevelMeta {
+  id: LearningLevelId;
+  levelNumber: number;
+  title: string;
+  subtitle: string;
+}
+
+export const LEARNING_LEVELS: LearningLevelMeta[] = [
+  {
+    id: 'discover',
+    levelNumber: 1,
+    title: 'Discover',
+    subtitle: 'Foundations of Scripture, Jesus’ core teachings, and the big story.',
+  },
+  {
+    id: 'understand',
+    levelNumber: 2,
+    title: 'Understand',
+    subtitle: 'Biblical poetry, context, covenants, and how the Testaments connect.',
+  },
+  {
+    id: 'deepen',
+    levelNumber: 3,
+    title: 'Deepen',
+    subtitle: 'Theological depth in the Epistles, doctrine, and word-level study.',
+  },
+];
+
 export interface Journey {
   id: string;
+  level: LearningLevelId;
   title: string;
   subtitle: string;
   description: string;
@@ -116,12 +147,21 @@ export interface DailyScripture {
   theme: string;
   text: string;
   reflection: string;
+  prayerStarter?: string;
+  actionStep?: string;
   quickQuestion: {
     prompt: string;
     options: string[];
     correctIndex: number;
     explanation: string;
   };
+}
+
+export interface LessonFormationPrompts {
+  meditatePrompt: string;
+  prayerStarter: string;
+  liveItStep: string;
+  keyTruth: string;
 }
 
 export interface AchievementDefinition {
@@ -333,6 +373,8 @@ export const DAILY_SCRIPTURES: DailyScripture[] = [
     text: 'Whatever is true, whatever is honorable, whatever is just, whatever is pure, whatever is lovely, whatever is commendable, if there is any excellence, if there is anything worthy of praise, think about these things.',
     reflection:
       'Paul encourages the Philippians to intentionally curate what occupies their minds, anchoring peace in truth and beauty.',
+    prayerStarter: 'Lord, guard my thoughts today and draw my attention toward what is true, honorable, and lovely.',
+    actionStep: 'Replace one moment of anxious scrolling today with two quiet minutes of gratitude.',
     quickQuestion: {
       prompt: 'What does Paul urge the Philippians to focus their thoughts upon in Philippians 4:8?',
       options: [
@@ -343,6 +385,185 @@ export const DAILY_SCRIPTURES: DailyScripture[] = [
       ],
       correctIndex: 1,
       explanation: 'Philippians 4:8 lists virtues like truth, honor, justice, purity, and loveliness as worthy focus.',
+    },
+  },
+  {
+    id: 'romans-8-1',
+    reference: 'Romans 8:1–2',
+    theme: 'Freedom in Christ',
+    text: 'There is therefore now no condemnation for those who are in Christ Jesus. For the law of the Spirit of life has set you free in Christ Jesus from the law of sin and death.',
+    reflection:
+      'Spiritual growth never starts from shame. Paul opens Romans 8 by clearing away condemnation so obedience flows from freedom and love.',
+    prayerStarter: 'Father, thank you that in Christ there is no condemnation—help me walk in the freedom of your Spirit today.',
+    actionStep: 'Release one lingering self-criticism today and speak grace over yourself and one other person.',
+    quickQuestion: {
+      prompt: 'What does Romans 8:1 declare for those who are in Christ Jesus?',
+      options: [
+        'There is now no condemnation',
+        'Life will be free of trials',
+        'They must earn favor by rituals',
+        'They will never have questions',
+      ],
+      correctIndex: 0,
+      explanation: 'Romans 8:1 anchors Christian assurance: there is now no condemnation for those who are in Christ Jesus.',
+    },
+  },
+  {
+    id: 'isaiah-40-31',
+    reference: 'Isaiah 40:31',
+    theme: 'Renewed Strength',
+    text: 'But they who wait for the Lord shall renew their strength; they shall mount up with wings like eagles; they shall run and not be weary; they shall walk and not faint.',
+    reflection:
+      'Waiting on God is not passive idleness—it is hopeful, steady dependence that trades anxious striving for quiet endurance.',
+    prayerStarter: 'Lord, where I feel stretched thin today, renew my strength as I wait patiently on you.',
+    actionStep: 'Pause for 60 seconds before your busiest task today and hand the outcome to God.',
+    quickQuestion: {
+      prompt: 'What does Isaiah 40:31 promise to those who wait for the Lord?',
+      options: [
+        'Their strength shall be renewed',
+        'They will escape all work',
+        'They will rule over nations',
+        'They will never feel tired again',
+      ],
+      correctIndex: 0,
+      explanation: 'Isaiah 40:31 promises renewed strength—soaring, running without weariness, and walking without fainting.',
+    },
+  },
+  {
+    id: 'james-1-5',
+    reference: 'James 1:5',
+    theme: 'Generous Wisdom',
+    text: 'If any of you lacks wisdom, let him ask God, who gives generously to all without reproach, and it will be given him.',
+    reflection:
+      'God never sighs or scolds when we admit we do not know what to do. Asking honestly for wisdom is one of the prayers Scripture most warmly welcomes.',
+    prayerStarter: 'God, I ask you for clear, humble wisdom for the decisions sitting in front of me today.',
+    actionStep: 'Identify one decision you feel unsure about and pray specifically for wisdom before acting.',
+    quickQuestion: {
+      prompt: 'How does James 1:5 describe God’s posture when we ask Him for wisdom?',
+      options: [
+        'He gives generously without reproach',
+        'He waits until we pass a test',
+        'He grants it only to scholars',
+        'He hides it in riddles',
+      ],
+      correctIndex: 0,
+      explanation: 'James emphasizes God’s generous, non-condemning willingness to give wisdom to anyone who asks.',
+    },
+  },
+  {
+    id: 'john-15-5',
+    reference: 'John 15:5',
+    theme: 'Abiding Daily',
+    text: 'I am the vine; you are the branches. Whoever abides in me and I in him, he it is that bears much fruit, for apart from me you can do nothing.',
+    reflection:
+      'A branch does not strain to produce grapes—it stays connected to the vine. Daily time in the Word is less about checking a box and more about staying connected.',
+    prayerStarter: 'Jesus, keep me rooted in you today so that every word and action bears good fruit.',
+    actionStep: 'Keep one phrase from today’s reading in mind as a quiet anchor during your afternoon.',
+    quickQuestion: {
+      prompt: 'In John 15:5, what imagery does Jesus use to describe our relationship with Him?',
+      options: ['A vine and its branches', 'A ship and its sails', 'A crown and a throne', 'A trumpet and a song'],
+      correctIndex: 0,
+      explanation: 'Jesus calls Himself the vine and His disciples the branches, emphasizing daily abiding connection.',
+    },
+  },
+  {
+    id: 'psalm-46-10',
+    reference: 'Psalm 46:10',
+    theme: 'Stillness & Trust',
+    text: 'Be still, and know that I am God. I will be exalted among the nations, I will be exalted in the earth!',
+    reflection:
+      'The Hebrew command "be still" literally means "let go" or "drop your hands." God invites anxious hearts to unclench and remember who holds the world.',
+    prayerStarter: 'God, quiet the noise inside me right now and help me remember that you are sovereign and near.',
+    actionStep: 'Take three slow, silent breaths before opening your next message or meeting.',
+    quickQuestion: {
+      prompt: 'What posture does Psalm 46:10 invite in the midst of turmoil?',
+      options: [
+        'Being still and knowing that God is God',
+        'Building taller walls',
+        'Moving faster than everyone else',
+        'Relying only on human strength',
+      ],
+      correctIndex: 0,
+      explanation: 'Psalm 46:10 calls believers to cease striving ("be still") and rest in God’s sovereignty.',
+    },
+  },
+  {
+    id: 'lamentations-3-22',
+    reference: 'Lamentations 3:22–23',
+    theme: 'New Every Morning',
+    text: 'The steadfast love of the Lord never ceases; his mercies never come to an end; they are new every morning; great is your faithfulness.',
+    reflection:
+      'Written amid grief and ruins, this promise reminds us that yesterday’s failures never exhaust God’s mercy—every sunrise starts fresh.',
+    prayerStarter: 'Lord, thank you that your mercies are brand new this morning. Meet me in today with fresh grace.',
+    actionStep: 'Name one specific evidence of God’s faithfulness from this past week.',
+    quickQuestion: {
+      prompt: 'How often does Lamentations 3:23 say God’s mercies are renewed?',
+      options: ['Every morning', 'Once a year', 'Only during festivals', 'Every seven days'],
+      correctIndex: 0,
+      explanation: 'Lamentations 3:23 celebrates that God’s compassions and mercies are new every morning.',
+    },
+  },
+  {
+    id: 'colossians-3-12',
+    reference: 'Colossians 3:12',
+    theme: 'Everyday Character',
+    text: 'Put on then, as God’s chosen ones, holy and beloved, compassionate hearts, kindness, humility, meekness, and patience.',
+    reflection:
+      'Paul uses the everyday image of getting dressed each morning: before we step into the world, we intentionally clothe ourselves in compassion and patience.',
+    prayerStarter: 'Father, clothe me today in compassion, kindness, humility, and patience toward everyone I meet.',
+    actionStep: 'Choose one interaction today where you deliberately respond with patience instead of haste.',
+    quickQuestion: {
+      prompt: 'Which virtues does Colossians 3:12 encourage believers to "put on" daily?',
+      options: [
+        'Compassion, kindness, humility, meekness, and patience',
+        'Pride, speed, and rivalry',
+        'Secrecy and isolation',
+        'Wealth and influence',
+      ],
+      correctIndex: 0,
+      explanation: 'Colossians 3:12 calls believers to clothe themselves in compassionate hearts, kindness, humility, meekness, and patience.',
+    },
+  },
+  {
+    id: '1-peter-5-7',
+    reference: '1 Peter 5:7',
+    theme: 'Casting Cares',
+    text: 'Casting all your anxieties on him, because he cares for you.',
+    reflection:
+      'We are not asked to pretend our worries do not exist—we are invited to hand them over directly to a Father who genuinely cares.',
+    prayerStarter: 'Lord, I hand you the worry that is weighing on me most right now, trusting that you care for me.',
+    actionStep: 'Write down one worry in a single sentence, pray over it, and deliberately set it down.',
+    quickQuestion: {
+      prompt: 'Why does 1 Peter 5:7 invite believers to cast all their anxieties on God?',
+      options: [
+        'Because He cares for you',
+        'Because worries are illegal',
+        'Because friends cannot listen',
+        'Because the future is already known to us',
+      ],
+      correctIndex: 0,
+      explanation: 'The reason we can entrust our anxieties to God is deeply personal: "because he cares for you."',
+    },
+  },
+  {
+    id: 'hebrews-12-1',
+    reference: 'Hebrews 12:1–2',
+    theme: 'Steady Endurance',
+    text: 'Let us run with endurance the race that is set before us, looking to Jesus, the founder and perfecter of our faith.',
+    reflection:
+      'Faith is a long-distance walk, not a 100-meter sprint. Fixing our eyes on Jesus keeps our stride steady when motivation rises and falls.',
+    prayerStarter: 'Jesus, founder and perfecter of my faith, keep my eyes fixed on you through every step today.',
+    actionStep: 'Drop one unnecessary distraction that slows down your focus on what matters most.',
+    quickQuestion: {
+      prompt: 'Who does Hebrews 12:2 tell believers to look to as they run with endurance?',
+      options: [
+        'Jesus, the founder and perfecter of our faith',
+        'The fastest runner in the crowd',
+        'Ancient philosophers',
+        'Their own past scorecards',
+      ],
+      correctIndex: 0,
+      explanation: 'Hebrews 12:2 centers endurance on looking to Jesus, the founder and perfecter of our faith.',
     },
   },
 ];
@@ -358,6 +579,7 @@ export function getDailyScriptureForDate(dateStr: string): DailyScripture {
 export const JOURNEYS: Journey[] = [
   {
     id: 'foundations',
+    level: 'discover',
     title: 'Foundations of Scripture',
     subtitle: 'Structure, Story & Covenant',
     description:
@@ -746,6 +968,7 @@ export const JOURNEYS: Journey[] = [
   },
   {
     id: 'gospels',
+    level: 'discover',
     title: 'Way of the Gospels',
     subtitle: 'Teachings & Parables of Jesus',
     description:
@@ -1031,6 +1254,7 @@ export const JOURNEYS: Journey[] = [
   },
   {
     id: 'psalms',
+    level: 'understand',
     title: 'Poetry & Psalms',
     subtitle: 'Songs of Trust, Praise & Wisdom',
     description:
@@ -1155,6 +1379,7 @@ export const JOURNEYS: Journey[] = [
   },
   {
     id: 'epistles',
+    level: 'deepen',
     title: 'Letters to the Early Church',
     subtitle: 'Faith, Hope & Community',
     description:
@@ -1301,6 +1526,84 @@ export function getNextLessonForJourney(
   const flatLessons = journey.units.flatMap((u) => u.lessons);
   const nextIncomplete = flatLessons.find((l) => !completedLessonIds.includes(l.id));
   return nextIncomplete ?? flatLessons[0];
+}
+
+const LESSON_FORMATION_OVERRIDES: Record<string, LessonFormationPrompts> = {
+  'foundations-1': {
+    keyTruth: 'Scripture is not a collection of disconnected quotes—it is one unified story equipping us for everyday good.',
+    meditatePrompt: 'Which part of Scripture feels most familiar to you right now, and which part are you most curious to explore?',
+    prayerStarter: 'Lord, open my eyes to see the beauty and unity of your Word as I read it day by day.',
+    liveItStep: 'Open one book of the Bible you rarely read and spend two unhurried minutes in its opening chapter.',
+  },
+  'foundations-2': {
+    keyTruth: 'Every human being bears the image of God, and Sabbath rest is woven into the rhythm of creation itself.',
+    meditatePrompt: 'How does remembering that every person bears God’s image shape the way you treat someone difficult today?',
+    prayerStarter: 'Creator God, thank you for calling creation good and inviting me into your rhythm of purposeful work and rest.',
+    liveItStep: 'Show intentional dignity and warmth to someone who is often overlooked today.',
+  },
+  'foundations-4': {
+    keyTruth: 'God blesses His people so that they become a channel of blessing to every family on earth.',
+    meditatePrompt: 'Where has God placed a gift, resource, or opportunity in your life that could bless someone else this week?',
+    prayerStarter: 'Faithful God, give me Abraham’s trust to step forward when you call, and make my life a blessing to others.',
+    liveItStep: 'Do one quiet, generous act for a neighbor, friend, or coworker today without expecting credit.',
+  },
+  'gospels-1': {
+    keyTruth: 'In Jesus’ Kingdom, God’s blessing rests on the humble, merciful, pure-hearted, and peacemaking.',
+    meditatePrompt: 'Which of the Beatitudes speaks most directly to the season of life you are walking through today?',
+    prayerStarter: 'Jesus, shape my heart with your upside-down Kingdom values—make me humble, merciful, and a maker of peace.',
+    liveItStep: 'Bring calm and reconciliation into one tense conversation or relationship today.',
+  },
+  'gospels-2': {
+    keyTruth: 'Prayer begins by lifting our eyes to our Father’s honor and Kingdom before entrusting our daily needs to Him.',
+    meditatePrompt: 'What is one "daily bread" need you want to place honestly into your Father’s hands today?',
+    prayerStarter: 'Our Father in heaven, hallowed be your name. Your kingdom come in my home, work, and heart today.',
+    liveItStep: 'Pray the Lord’s Prayer slowly aloud once today, pausing after each phrase to make it personal.',
+  },
+  'gospels-4': {
+    keyTruth: 'Jesus turns "Who counts as my neighbor?" into "Who can I become a merciful neighbor to today?"',
+    meditatePrompt: 'What usually makes you hurry past someone in need—and how can you slow down with compassion today?',
+    prayerStarter: 'Lord, give me eyes that actually see the people around me and courage to show costly compassion.',
+    liveItStep: 'Check in sincerely on one person who may be carrying a quiet burden this week.',
+  },
+  'psalms-1': {
+    keyTruth: 'Courage in dark valleys does not come from easy circumstances, but from the Shepherd’s nearness.',
+    meditatePrompt: 'Which line of Psalm 23 brings the deepest steadiness to your soul right now?',
+    prayerStarter: 'Lord, you are my Shepherd. Lead me beside still waters and restore my soul today.',
+    liveItStep: 'Read Psalm 23 once slowly before bed tonight, letting each sentence settle your thoughts.',
+  },
+  'psalms-2': {
+    keyTruth: 'Quietly meditating on Scripture day by day roots your life like a tree beside steady streams of water.',
+    meditatePrompt: 'What daily habit nourishes your spirit most—and what "chaff" distraction can you trim back?',
+    prayerStarter: 'God, plant my heart deeply beside the streams of your Word so my life bears steady fruit in season.',
+    liveItStep: 'Pick one verse from this lesson to revisit once this afternoon.',
+  },
+  'epistles-1': {
+    keyTruth: 'Spiritual maturity is organic fruit grown by staying close to the Spirit—not self-made striving.',
+    meditatePrompt: 'Which aspect of the fruit of the Spirit (love, joy, peace, patience, kindness...) do you need most today?',
+    prayerStarter: 'Holy Spirit, cultivate your fruit in me today—especially where my own patience and strength run dry.',
+    liveItStep: 'Practice one deliberate moment of patience or gentleness in a situation that normally frustrates you.',
+  },
+  'epistles-2': {
+    keyTruth: 'Without patient, self-giving love, even the most impressive knowledge or spiritual gifts ring hollow.',
+    meditatePrompt: 'Read 1 Corinthians 13:4–7 replacing the word "love" with your own name—where does it gently challenge you?',
+    prayerStarter: 'Lord, teach me the more excellent way of patient, humble, resilient love today.',
+    liveItStep: 'Encourage someone specifically today with words that build them up rather than compare.',
+  },
+};
+
+export function getLessonFormationPrompts(lesson: Lesson): LessonFormationPrompts {
+  const override = LESSON_FORMATION_OVERRIDES[lesson.id];
+  if (override) return override;
+
+  const scriptureStep = lesson.steps.find((s) => s.type === 'scripture');
+  return {
+    keyTruth:
+      scriptureStep?.insight ??
+      `Take the truth of ${lesson.scriptureFocus} from your head into your daily walk.`,
+    meditatePrompt: `What stood out to you most from ${lesson.scriptureFocus} ("${lesson.title}"), and why does it matter today?`,
+    prayerStarter: `Lord, thank you for meeting me in ${lesson.scriptureFocus}. Write this truth on my heart and guide my steps today.`,
+    liveItStep: `Carry one insight from ${lesson.title} into a real conversation, choice, or moment of prayer today.`,
+  };
 }
 
 export interface BibleBookCategory {
